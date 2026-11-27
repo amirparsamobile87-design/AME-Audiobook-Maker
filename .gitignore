@@ -1,0 +1,34 @@
+# Python virtual environments & bytecode
+env/
+venv/
+.venv/
+ENV/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+
+# Runtime generated audio, exports, uploads & partial downloads
+cache_audio/
+exports/
+ambient_uploads/
+persian_tts-main/uploads/
+persian_tts-main/output/
+*.part
+*.tmp
+
+# Heavy AI model weights (downloaded automatically via the built-in UI Model Manager)
+persian_tts-main/model/onnx/
+persian_tts-main/model/v2/*.model
+persian_tts-main/model/v2/*.safetensors
+persian_tts-main/model/g2p/
+piper-master/models/*.onnx
+piper-master/models/*.json
+
+# OS & Editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

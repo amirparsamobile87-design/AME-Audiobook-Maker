@@ -1,0 +1,10 @@
+{
+  "name": "آواکتاب یکپارچه — استودیو کامل کتاب صوتی و پادکست فارسی",
+  "short_name": "آواکتاب",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#4f46e5",
+  "lang": "fa",
+  "dir": "rtl"
+}
