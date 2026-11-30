@@ -1,10 +1,13 @@
 {
-  "name": "آواکتاب یکپارچه — استودیو کامل کتاب صوتی و پادکست فارسی",
+  "name": "آواکتاب ۶ — تبدیل کتاب فارسی به کتاب صوتی",
   "short_name": "آواکتاب",
-  "start_url": "/",
+  "description": "تبدیل PDF، EPUB، DOCX و متن فارسی به کتاب صوتی، کاملاً در مرورگر",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
-  "background_color": "#0f172a",
+  "background_color": "#eef2ff",
   "theme_color": "#4f46e5",
   "lang": "fa",
-  "dir": "rtl"
+  "dir": "rtl",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
 }

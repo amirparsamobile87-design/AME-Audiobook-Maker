@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-آواکتاب یکپارچه — استودیو کامل تبدیل کتاب فارسی به کتاب صوتی و پادکست (نسخه ۴.۱)
+آواکتاب یکپارچه — استودیو کامل تبدیل کتاب فارسی به کتاب صوتی و پادکست (نسخه ۶)
 اصلاحات کلیدی نسخه ۴.۱:
 - شناسایی خودکار مدل‌های نصب‌شده پارسی‌گو و Piper در تمام پوشه‌های محتمل پروژه
 - تأمین خودکار فایل‌های کمکی پارسی‌گو (normalize_fa.py و tokenizer_ph.model) در صورت ناقص بودن نصب دستی
@@ -40,19 +40,17 @@ from fastapi.responses import FileResponse, Response, StreamingResponse
 from pydantic import BaseModel
 
 ROOT_DIR = Path(__file__).resolve().parent
-HTML_FILE = ROOT_DIR / "AvaKetab-v2.html"
+HTML_FILE = ROOT_DIR / "index.html"
 MANIFEST_FILE = ROOT_DIR / "manifest.json"
 
-PERSIAN_TTS_DIR = ROOT_DIR / "persian_tts-main"
+PERSIAN_TTS_DIR = ROOT_DIR / "persian_tts"
 PERSIAN_SCRIPTS_DIR = PERSIAN_TTS_DIR / "scripts"
 PERSIAN_ONNX_DIR = PERSIAN_TTS_DIR / "model" / "onnx"
 PERSIAN_V2_DIR = PERSIAN_TTS_DIR / "model" / "v2"
 PERSIAN_VOICES_DIR = PERSIAN_TTS_DIR / "voices"
 PERSIAN_UPLOADS_DIR = PERSIAN_TTS_DIR / "uploads" / "voices"
 
-PIPER_ROOT_DIR = ROOT_DIR / "piper-master"
-PIPER_PY_DIR = PIPER_ROOT_DIR / "src" / "python_run"
-PIPER_MODELS_DIR = PIPER_ROOT_DIR / "models"
+PIPER_MODELS_DIR = ROOT_DIR / "models" / "piper"
 
 CACHE_DIR = ROOT_DIR / "cache_audio"
 EXPORTS_DIR = ROOT_DIR / "exports"
@@ -61,11 +59,9 @@ AMBIENT_DIR = ROOT_DIR / "ambient_uploads"
 for d in (PERSIAN_ONNX_DIR, PERSIAN_V2_DIR, PERSIAN_UPLOADS_DIR, PIPER_MODELS_DIR, CACHE_DIR, EXPORTS_DIR, AMBIENT_DIR):
     d.mkdir(parents=True, exist_ok=True)
 
-# Add persian_tts scripts, and append (never prepend!) local PIPER_PY_DIR so installed site-packages piper-tts takes priority
+# Add persian_tts scripts to the import path (piper-tts comes from pip)
 if str(PERSIAN_SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(PERSIAN_SCRIPTS_DIR))
-if str(PIPER_PY_DIR) not in sys.path:
-    sys.path.append(str(PIPER_PY_DIR))
 
 # Ensure pure-Python normalize_fa.py exists in PERSIAN_V2_DIR
 _NORM_FA_PATH = PERSIAN_V2_DIR / "normalize_fa.py"
@@ -150,7 +146,7 @@ _NON_PIPER_ONNX_PREFIXES = (
     "test_voice",
 )
 
-app = FastAPI(title="آواکتاب یکپارچه — استودیو کامل کتاب صوتی فارسی (v4.1)")
+app = FastAPI(title="آواکتاب یکپارچه — استودیو کامل کتاب صوتی فارسی (v6)")
 
 app.add_middleware(
     CORSMiddleware,
@@ -680,18 +676,10 @@ def discover_piper_onnx_files() -> List[Path]:
     found: Dict[str, Path] = {}
     search_dirs = [
         PIPER_MODELS_DIR,
-        PIPER_ROOT_DIR,
         ROOT_DIR / "models",
         ROOT_DIR,
         Path.home() / "Downloads",
     ]
-    # Also scan sibling AvaKetab folders' piper-master/models
-    if ROOT_DIR.parent.is_dir():
-        try:
-            for sib in ROOT_DIR.parent.glob("*/piper-master/models"):
-                search_dirs.append(sib)
-        except Exception:
-            pass
 
     for sdir in search_dirs:
         if not sdir.is_dir():
@@ -755,7 +743,7 @@ def find_piper_model_path(model_filename: Optional[str] = None) -> Tuple[Path, O
     if not files:
         raise HTTPException(
             status_code=503,
-            detail="هیچ مدل Piper (.onnx) یافت نشد. مدل را در پوشه piper-master/models قرار دهید یا از دکمه «📦 مدل‌ها» دانلود کنید.",
+            detail="هیچ مدل Piper (.onnx) یافت نشد. مدل را در پوشه models/piper قرار دهید یا از دکمه «📦 مدل‌ها» دانلود کنید.",
         )
     chosen_path = files[0]
     if model_filename:
@@ -1272,12 +1260,23 @@ class PodcastRequest(BaseModel):
 # ---------------------------------------------------------------------------
 @app.get("/")
 async def serve_frontend():
-    return FileResponse(HTML_FILE)
+    return FileResponse(HTML_FILE, headers={"Cache-Control": "no-cache"})
 
 
+# App-shell files of the PWA front-end (index.html is the same file GitHub Pages serves)
 @app.get("/manifest.json")
 async def serve_manifest():
-    return FileResponse(MANIFEST_FILE)
+    return FileResponse(MANIFEST_FILE, media_type="application/manifest+json")
+
+
+@app.get("/sw.js")
+async def serve_sw():
+    return FileResponse(ROOT_DIR / "sw.js", media_type="application/javascript", headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/icon.svg")
+async def serve_icon():
+    return FileResponse(ROOT_DIR / "icon.svg", media_type="image/svg+xml")
 
 
 def get_lan_ip() -> str:
@@ -2154,7 +2153,7 @@ async def api_models_progress():
 # Entrypoint
 # ---------------------------------------------------------------------------
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="آواکتاب یکپارچه — استودیو کامل کتاب صوتی (نسخه ۴.۱)")
+    parser = argparse.ArgumentParser(description="آواکتاب یکپارچه — استودیو کامل کتاب صوتی (نسخه ۶)")
     parser.add_argument("--host", default="127.0.0.1", help="آدرس میزبان")
     parser.add_argument("--port", type=int, default=8000, help="پورت اجرا")
     parser.add_argument(
@@ -2174,7 +2173,7 @@ if __name__ == "__main__":
     _bound_port = args.port
     lan = get_lan_ip()
     print("==========================================================")
-    print(f"  آواکتاب یکپارچه (v4.1) آماده است: http://{args.host}:{args.port}")
+    print(f"  آواکتاب یکپارچه (v6) آماده است: http://{args.host}:{args.port}")
     print(f"  مدل پارسی‌گو: {'شناسایی شد' if persian_model_ready() else 'نصب نشده'}")
     print(f"  مدل‌های Piper: {len(list_piper_models())} مدل شناسایی شد")
     if args.host == "0.0.0.0":

@@ -1,0 +1,3083 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>آواکتاب ۵ | تبدیل کتاب فارسی به کتاب صوتی</title>
+  <meta name="description" content="تبدیل PDF، EPUB، Word و متن فارسی به کتاب صوتی — کاملاً در مرورگر، با مدل‌های صوتی محلی Piper و MMS" />
+  <meta name="theme-color" content="#4f46e5" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="icon.svg" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = { darkMode: 'class', theme: { extend: { fontFamily: { sans: ['Vazirmatn','sans-serif'] } } } };
+    if (localStorage.getItem('avaketab_dark') === '1') document.documentElement.classList.add('dark');
+  </script>
+
+  <!-- PDF.js with graceful fallback -->
+  <script>
+    window._pdfJsReady = false;
+    window._pdfJsError = false;
+  </script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"
+    onload="window._pdfJsReady=true; if(window.pdfjsLib){pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';}"
+    onerror="window._pdfJsError=true; showPdfJsError();"></script>
+  <!-- JSZip: EPUB / DOCX reading + chapter ZIP export -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" defer></script>
+
+  <style>
+    body { font-family: 'Vazirmatn', sans-serif; background: linear-gradient(135deg,#f8fafc 0%,#eef2ff 100%); min-height: 100vh; transition: background .25s, color .25s; }
+
+    .sentence-active {
+      background-color: #fef08a; color: #1e1b4b; border-radius: 6px;
+      padding: 2px 6px; font-weight: 600;
+      box-shadow: 0 2px 6px rgba(250,204,21,0.35); transition: all 0.2s ease;
+    }
+    .sentence-item { cursor: pointer; transition: background-color 0.15s ease; border-radius: 4px; padding: 1px 3px; }
+    .sentence-item:hover { background-color: #e0e7ff; }
+    .sentence-highlighted { border-bottom: 2px dashed #f59e0b; background-color: rgba(251,191,36,0.16); }
+    .chapter-heading-item {
+      display: block; margin: .9rem 0 .4rem; padding: .35rem .65rem; font-weight: 800; font-size: 1.05rem;
+      color: #3730a3; background-color: #eef2ff; border-right: 4px solid #4f46e5; border-radius: .5rem;
+    }
+
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 8px; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 8px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spinner { animation: spin 1s linear infinite; display: inline-block; }
+    .progress-bar-animated { transition: width 0.3s ease; }
+    .kbd { display: inline-block; padding: 0 5px; background: #e2e8f0; border-radius: 4px; font-size: 10px; font-family: monospace; border: 1px solid #cbd5e1; line-height: 1.6; color: #334155; }
+    details > summary { list-style: none; cursor: pointer; }
+    details > summary::-webkit-details-marker { display: none; }
+
+    /* ---------- Dark mode (class-based overrides, ported idea from AME studio) ---------- */
+    html.dark body { background: linear-gradient(135deg,#0b1120 0%,#111827 100%); color: #e2e8f0; }
+    html.dark .bg-white, html.dark .bg-white\/80 { background-color: #0f172a !important; }
+    html.dark .bg-slate-50, html.dark .bg-slate-50\/70, html.dark .bg-slate-100 { background-color: #1e293b !important; }
+    html.dark .hover\:bg-slate-200:hover, html.dark .hover\:bg-slate-50:hover { background-color: #334155 !important; }
+    html.dark .text-slate-900, html.dark .text-slate-800, html.dark .text-slate-700 { color: #e2e8f0 !important; }
+    html.dark .text-slate-600, html.dark .text-slate-500 { color: #94a3b8 !important; }
+    html.dark .border-slate-100, html.dark .border-slate-200, html.dark .border-slate-200\/80, html.dark .border-indigo-100 { border-color: #334155 !important; }
+    html.dark .bg-indigo-50, html.dark .bg-indigo-50\/40, html.dark .bg-indigo-100 { background-color: #1e1b4b !important; }
+    html.dark .text-indigo-700, html.dark .text-indigo-600 { color: #a5b4fc !important; }
+    html.dark .bg-emerald-50, html.dark .bg-emerald-50\/80 { background-color: rgba(6,78,59,.45) !important; color: #a7f3d0 !important; }
+    html.dark .bg-sky-50 { background-color: rgba(12,74,110,.45) !important; color: #bae6fd !important; }
+    html.dark .bg-amber-50 { background-color: rgba(120,53,15,.4) !important; color: #fde68a !important; }
+    html.dark .bg-violet-50 { background-color: rgba(76,29,149,.4) !important; color: #ddd6fe !important; }
+    html.dark .bg-rose-50 { background-color: rgba(136,19,55,.4) !important; color: #fecdd3 !important; }
+    html.dark .bg-yellow-50 { background-color: rgba(113,63,18,.4) !important; color: #fef08a !important; }
+    html.dark input:not([type=checkbox]):not([type=range]), html.dark select, html.dark textarea { background-color: #0f172a !important; color: #e2e8f0 !important; border-color: #334155 !important; }
+    html.dark .sentence-item:hover { background-color: #1e293b; }
+    html.dark .sentence-active { background-color: #facc15; color: #0f172a; }
+    html.dark .chapter-heading-item { color: #c7d2fe; background-color: #1e1b4b; border-right-color: #818cf8; }
+    html.dark ::-webkit-scrollbar-track { background: #0f172a; }
+    html.dark ::-webkit-scrollbar-thumb { background: #334155; }
+    html.dark .kbd { background: #334155; color: #e2e8f0; border-color: #475569; }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+
+<!-- ===== HEADER ===== -->
+<header class="bg-white/80 backdrop-blur-md border-b border-indigo-100 sticky top-0 z-30">
+  <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+    <div class="flex items-center gap-3">
+      <div class="w-11 h-11 rounded-2xl bg-gradient-to-tr from-indigo-600 to-violet-600 text-white flex items-center justify-center shadow-lg shadow-indigo-200">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+            d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
+        </svg>
+      </div>
+      <div>
+        <h1 class="text-xl font-extrabold text-slate-900 tracking-tight">
+          آواکتاب
+          <span class="text-xs font-medium text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-full">نسخه ۵</span>
+        </h1>
+        <p class="text-xs text-slate-500">PDF، EPUB، Word و متن فارسی ← کتاب صوتی؛ همه‌چیز داخل مرورگر</p>
+      </div>
+    </div>
+    <div class="flex flex-wrap items-center gap-1.5">
+      <button onclick="openHighlightsModal()" class="text-xs font-semibold bg-yellow-50 hover:bg-yellow-100 text-yellow-800 px-2.5 py-2 rounded-xl transition">
+        ⭐ جزوه (<span id="highlightCountTop">0</span>)
+      </button>
+      <button onclick="openPronunciationModal()" class="text-xs font-semibold bg-amber-50 hover:bg-amber-100 text-amber-800 px-2.5 py-2 rounded-xl transition">
+        🔤 تلفظ و اعداد
+      </button>
+      <button onclick="openExportModal()" class="text-xs font-semibold bg-violet-50 hover:bg-violet-100 text-violet-700 px-2.5 py-2 rounded-xl transition">
+        💿 خروجی صوتی
+      </button>
+      <button onclick="toggleHelpModal()" class="text-xs font-semibold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 px-2.5 py-2 rounded-xl transition">
+        🎧 راهنما
+      </button>
+      <button id="darkModeBtn" onclick="toggleDarkMode()" title="حالت شب / روز" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-2 rounded-xl transition">🌙</button>
+    </div>
+  </div>
+</header>
+
+<!-- ===== PDFJS ERROR BANNER ===== -->
+<div id="pdfJsBanner" class="hidden max-w-6xl mx-auto mt-4 px-4">
+  <div class="bg-rose-50 border border-rose-200 text-rose-800 rounded-2xl p-4 text-sm flex items-start gap-3">
+    <span class="text-xl mt-0.5">⚠️</span>
+    <div>
+      <p class="font-bold mb-1">کتابخانه PDF.js بارگذاری نشد</p>
+      <p class="text-xs leading-relaxed">احتمالاً اتصال اینترنت قطع است یا مرورگر این منبع را مسدود کرده. صفحه را رفرش کنید. (فایل‌های EPUB، Word و متنی همچنان قابل استفاده‌اند.)</p>
+      <button onclick="location.reload()" class="mt-2 bg-rose-200 hover:bg-rose-300 text-rose-900 text-xs font-semibold px-3 py-1.5 rounded-lg transition">🔄 تلاش مجدد (رفرش)</button>
+    </div>
+  </div>
+</div>
+
+<main class="max-w-6xl mx-auto px-4 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+  <!-- ===== RIGHT COLUMN ===== -->
+  <div class="lg:col-span-5 space-y-5">
+
+    <!-- Upload Box -->
+    <div class="bg-white rounded-3xl p-5 shadow-sm border border-slate-100">
+      <h2 class="text-base font-bold text-slate-800 mb-3 flex items-center gap-2">
+        <span class="w-6 h-6 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center text-xs font-bold">۱</span>
+        انتخاب کتاب (PDF / EPUB / Word / TXT)
+      </h2>
+
+      <label id="dropZone"
+        class="border-2 border-dashed border-indigo-200 hover:border-indigo-400 bg-indigo-50/40 hover:bg-indigo-50/80 rounded-2xl p-6 text-center cursor-pointer transition flex flex-col items-center justify-center gap-2">
+        <input type="file" id="pdfInput" accept=".pdf,.epub,.docx,.txt,.md,application/pdf,application/epub+zip,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain" class="hidden" />
+        <div class="w-12 h-12 rounded-full bg-white shadow-sm flex items-center justify-center text-indigo-600">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/>
+          </svg>
+        </div>
+        <p class="text-sm font-semibold text-slate-700">فایل کتاب را اینجا رها کنید یا کلیک کنید</p>
+        <p class="text-xs text-slate-400" id="fileNameDisplay">PDF (متنی و اسکن‌شده)، EPUB، Word (.docx)، TXT و Markdown</p>
+      </label>
+
+      <!-- File Error Alert -->
+      <div id="pdfErrorAlert" class="hidden mt-3 bg-rose-50 border border-rose-200 rounded-xl p-3 text-xs text-rose-800 leading-relaxed">
+        <p class="font-bold mb-1" id="pdfErrorTitle">خطا در خواندن فایل</p>
+        <p id="pdfErrorMsg"></p>
+        <button onclick="retryPDFLoad()" class="mt-2 bg-rose-200 hover:bg-rose-300 text-rose-900 text-xs font-semibold px-3 py-1 rounded-lg transition">🔄 تلاش مجدد با همین فایل</button>
+      </div>
+
+      <!-- Scanned PDF Warning -->
+      <div id="scannedWarning" class="hidden mt-3 bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-800 leading-relaxed">
+        <p class="font-bold mb-1">⚠️ PDF تصویری یا اسکن‌شده</p>
+        <p>بخشی از صفحات متن قابل استخراج ندارند. گزینه‌ی «OCR خودکار» را روشن کنید یا دکمه‌ی <b>«🔍 OCR اجباری»</b> را بزنید تا متن فارسی با تشخیص نوری (داخل مرورگر، بدون ارسال فایل) خوانده شود. OCR کند است؛ بازه‌ی صفحات را کوچک بگیرید.</p>
+      </div>
+
+      <!-- PDF Page Range Selector -->
+      <div id="pageControls" class="hidden mt-4 pt-4 border-t border-slate-100 space-y-3">
+        <div class="flex items-center justify-between text-xs text-slate-600">
+          <span>تعداد کل صفحات:</span>
+          <span id="totalPagesBadge" class="font-bold bg-indigo-100 text-indigo-700 px-2.5 py-0.5 rounded-full">0 صفحه</span>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs text-slate-500 mb-1">از صفحه:</label>
+            <input type="number" id="startPage" min="1" value="1" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:border-indigo-500"/>
+          </div>
+          <div>
+            <label class="block text-xs text-slate-500 mb-1">تا صفحه:</label>
+            <input type="number" id="endPage" min="1" value="15" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:border-indigo-500"/>
+          </div>
+        </div>
+        <div class="space-y-1.5 text-xs text-slate-600">
+          <label class="flex items-center gap-2"><input type="checkbox" id="autoNormalize" checked class="rounded text-indigo-600"/> اصلاح حروف عربی (ي/ك) و نیم‌فاصله</label>
+          <label class="flex items-center gap-2"><input type="checkbox" id="fixReversedRTL" checked class="rounded text-indigo-600"/> ترمیم صفحات برعکس‌شده (رایج در PDFهای فارسی)</label>
+          <label class="flex items-center gap-2"><input type="checkbox" id="stripHeadersFooters" checked class="rounded text-indigo-600"/> حذف شماره صفحه، سرصفحه و پاصفحه‌های تکراری</label>
+          <label class="flex items-center gap-2"><input type="checkbox" id="detectHeadings" checked class="rounded text-indigo-600"/> تشخیص تیتر فصل‌ها (با مکث نمایشی)</label>
+          <label class="flex items-center gap-2"><input type="checkbox" id="autoOCRScanned" class="rounded text-indigo-600"/> OCR خودکار فارسی برای صفحات اسکن‌شده (Tesseract، داخل مرورگر)</label>
+        </div>
+
+        <div id="extractProgressWrap" class="hidden space-y-2">
+          <div class="flex items-center justify-between text-xs text-indigo-700 font-medium">
+            <span id="extractProgressLabel" class="flex items-center gap-1.5">⏳ در حال استخراج...</span>
+            <button onclick="cancelExtraction()" class="text-rose-600 hover:text-rose-800 font-semibold">لغو</button>
+          </div>
+          <div class="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
+            <div id="extractProgressBar" class="bg-indigo-500 h-full progress-bar-animated" style="width:0%"></div>
+          </div>
+        </div>
+
+        <div class="flex gap-2">
+          <button id="extractBtn" onclick="extractTextFromPDF(false)"
+            class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 rounded-xl shadow-md shadow-indigo-200 transition text-sm">استخراج متن کتاب</button>
+          <button id="ocrBtn" onclick="extractTextFromPDF(true)" title="همه‌ی صفحات بازه با OCR خوانده می‌شوند"
+            class="bg-amber-500 hover:bg-amber-600 text-white font-semibold px-3 py-2.5 rounded-xl transition text-xs">🔍 OCR اجباری</button>
+        </div>
+      </div>
+
+      <!-- EPUB Chapter Range -->
+      <div id="epubControls" class="hidden mt-4 pt-4 border-t border-slate-100 space-y-3">
+        <div class="flex items-center justify-between text-xs text-slate-600">
+          <span>فصل‌ها / بخش‌های کتاب:</span>
+          <span id="totalChaptersBadge" class="font-bold bg-emerald-50 text-emerald-700 px-2.5 py-0.5 rounded-full">0 فصل</span>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div><label class="block text-xs text-slate-500 mb-1">از فصل:</label><select id="startChapterSelect" class="w-full rounded-xl border border-slate-200 px-2.5 py-2 text-xs bg-white"></select></div>
+          <div><label class="block text-xs text-slate-500 mb-1">تا فصل:</label><select id="endChapterSelect" class="w-full rounded-xl border border-slate-200 px-2.5 py-2 text-xs bg-white"></select></div>
+        </div>
+        <button onclick="loadSelectedEpubChapters()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 rounded-xl shadow-md transition text-sm">📖 بارگذاری فصل‌های انتخاب‌شده</button>
+      </div>
+    </div>
+
+    <!-- Voice & Engine Settings -->
+    <div class="bg-white rounded-3xl p-5 shadow-sm border border-slate-100 space-y-4">
+      <h2 class="text-base font-bold text-slate-800 flex items-center gap-2">
+        <span class="w-6 h-6 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center text-xs font-bold">۲</span>
+        تنظیمات راوی و موتور صوتی
+      </h2>
+
+      <!-- Engine Switch -->
+      <div class="grid grid-cols-2 gap-1 bg-slate-100 p-1 rounded-xl text-[11px] font-semibold">
+        <button id="tabPiperTTS" onclick="switchEngine('piper')" class="py-2 rounded-lg text-slate-600 hover:text-slate-900 transition">Piper محلی (۵ صدای فارسی) 🎙️</button>
+        <button id="tabLocalTTS" onclick="switchEngine('local')" class="py-2 rounded-lg text-slate-600 hover:text-slate-900 transition">MMS محلی (سبک) 🧠</button>
+        <button id="tabCloudTTS" onclick="switchEngine('cloud')" class="py-2 rounded-lg bg-white text-indigo-700 shadow-sm transition">راوی آنلاین گوگل ✨</button>
+        <button id="tabBrowserTTS" onclick="switchEngine('browser')" class="py-2 rounded-lg text-slate-600 hover:text-slate-900 transition">صدای آفلاین مرورگر</button>
+        <button id="tabServerTTS" onclick="switchEngine('server')" class="col-span-2 py-2 rounded-lg text-slate-600 hover:text-slate-900 transition">سرور محلی: پارسی‌گو + Piper سریع 🖥️ <span id="srvTabDot" class="inline-block w-2 h-2 rounded-full bg-slate-300 align-middle mr-1"></span></button>
+      </div>
+
+      <!-- Piper Panel -->
+      <div id="piperTTSPanel" class="hidden space-y-3">
+        <div class="bg-violet-50 border border-violet-200 rounded-xl p-3 text-xs text-violet-900 leading-relaxed">
+          🎙️ مدل‌های عصبی <b>Piper (VITS)</b> مستقیماً روی دستگاه شما اجرا می‌شوند؛ متن کتاب هیچ‌جا ارسال نمی‌شود. هر صدا بار اول حدود <b>۶۰ مگابایت</b> دانلود و در مرورگر ذخیره می‌شود و بعد بدون اینترنت کار می‌کند. کیفیت از MMS بهتر است و خروجی صوتی (WAV/MP3) هم می‌دهد.
+        </div>
+        <div>
+          <label class="block text-xs text-slate-500 mb-1">گوینده:</label>
+          <select id="piperVoiceSelect" onchange="onPiperVoiceChange()" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs bg-white">
+            <option value="fa_IR-amir-medium">امیر — مرد، طبیعی و روشن (پیشنهادی)</option>
+            <option value="fa_IR-gyro-medium">ژیرو — مرد</option>
+            <option value="fa_IR-ganji-medium">گنجی — مرد، روایی</option>
+            <option value="fa_IR-ganji_adabi-medium">گنجی ادبی — مناسب متون ادبی</option>
+            <option value="fa_IR-reza_ibrahim-medium">رضا ابراهیم — مرد</option>
+          </select>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs text-slate-500 mb-1">سرعت خوانش:</label>
+            <select id="piperSpeed" onchange="neuralCacheClear()" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs bg-white">
+              <option value="0.8">آرام (0.8x)</option>
+              <option value="0.9">کمی آرام (0.9x)</option>
+              <option value="1.0" selected>معمولی (1.0x)</option>
+              <option value="1.15">کمی تند (1.15x)</option>
+              <option value="1.3">تند (1.3x)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs text-slate-500 mb-1">صدای دیالوگ «...»:</label>
+            <select id="piperDialogueVoice" onchange="neuralCacheClear()" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs bg-white">
+              <option value="">همان راوی</option>
+              <option value="fa_IR-amir-medium">امیر</option>
+              <option value="fa_IR-gyro-medium">ژیرو</option>
+              <option value="fa_IR-ganji-medium">گنجی</option>
+              <option value="fa_IR-ganji_adabi-medium">گنجی ادبی</option>
+              <option value="fa_IR-reza_ibrahim-medium">رضا ابراهیم</option>
+            </select>
+          </div>
+        </div>
+        <label class="flex items-start gap-2 text-xs text-slate-600">
+          <input type="checkbox" id="piperBilingual" onchange="neuralCacheClear()" class="rounded text-indigo-600 mt-0.5"/>
+          <span>خوانش دوزبانه: عبارت‌های انگلیسی داخل متن با گوینده‌ی انگلیسی (en_US-lessac، ۶۰ مگابایت اضافه) خوانده شوند.</span>
+        </label>
+        <button id="piperLoadBtn" onclick="loadPiperVoices()" class="w-full py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold transition">دانلود و آماده‌سازی صدا</button>
+        <div id="piperProgWrap" class="hidden">
+          <div class="h-2 bg-slate-200 rounded-full overflow-hidden"><div id="piperProg" class="h-full bg-violet-500 transition-all" style="width:0%"></div></div>
+          <p id="piperProgText" class="text-[11px] text-slate-500 mt-1"></p>
+        </div>
+        <p id="piperState" class="text-[11px] text-slate-500">صدا هنوز بارگذاری نشده است.</p>
+        <div class="flex items-center justify-between text-[11px] text-slate-500">
+          <span id="piperCachedList">صداهای ذخیره‌شده: —</span>
+          <button onclick="clearPiperCache()" class="text-rose-600 hover:underline">پاک کردن حافظه</button>
+        </div>
+      </div>
+
+      <!-- Server Panel (AME unified engine: Parsi-Go ONNX + native Piper) -->
+      <div id="serverTTSPanel" class="hidden space-y-3">
+        <div class="bg-sky-50 border border-sky-200 rounded-xl p-3 text-xs text-sky-900 leading-relaxed">
+          🖥️ موتور سرور (<b>آواکتاب استودیو</b>) روی کامپیوتر خودتان اجرا می‌شود و دو موتور دارد: <b>پارسی‌گو</b> (لحن بسیار طبیعی + کلون صدا با نمونه‌ی ۵ ثانیه‌ای) و <b>Piper بومی</b> (سریع‌تر از مرورگر). خروجی را مسترینگ می‌کند و ساخت MP3 / M4B فصل‌بندی‌شده با صدای محیطی را هم دارد. متن فقط به سرور <i>خودتان</i> می‌رود.
+        </div>
+        <div class="flex items-center gap-2">
+          <input id="srvUrlInput" dir="ltr" placeholder="http://127.0.0.1:8000" class="flex-1 rounded-xl border border-slate-200 px-3 py-2 text-xs"/>
+          <button onclick="srvConnectClick()" class="bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold px-4 py-2 rounded-xl">اتصال</button>
+        </div>
+        <p id="srvStateText" class="text-[11px] text-slate-500">در حال بررسی اتصال…</p>
+
+        <div id="srvOfflineHelp" class="hidden text-[11px] leading-relaxed bg-slate-50 border border-slate-200 rounded-xl p-3 text-slate-600">
+          برای فعال‌شدن این موتور، پروژه را دانلود کنید و <code dir="ltr">start_avaketab.bat</code> (ویندوز) یا <code dir="ltr">./start_avaketab.sh</code> را اجرا کنید؛ سپس همین صفحه را از <code dir="ltr">http://127.0.0.1:8000</code> باز کنید. اگر این صفحه را از GitHub Pages باز کرده‌اید، آدرس سرور را در کادر بالا بنویسید.
+        </div>
+
+        <div id="srvOnlineBox" class="hidden space-y-3">
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs text-slate-500 mb-1">موتور:</label>
+              <select id="srvEngine" onchange="srvOnEngineChange()" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs bg-white">
+                <option value="persian_tts">پارسی‌گو (طبیعی‌تر، کندتر)</option>
+                <option value="piper">Piper سرور (سریع)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs text-slate-500 mb-1">سرعت خوانش:</label>
+              <select id="srvPace" onchange="neuralCacheClear()" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs bg-white">
+                <option value="0.8">آرام (0.8x)</option>
+                <option value="0.9">کمی آرام (0.9x)</option>
+                <option value="1.0" selected>معمولی (1.0x)</option>
+                <option value="1.15">کمی تند (1.15x)</option>
+                <option value="1.3">تند (1.3x)</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs text-slate-500 mb-1">گوینده:</label>
+            <select id="srvVoice" onchange="srvOnVoiceChange()" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs bg-white"></select>
+          </div>
+          <div>
+            <label class="block text-xs text-slate-500 mb-1">صدای دیالوگ «...»:</label>
+            <select id="srvDialogue" onchange="neuralCacheClear()" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs bg-white"></select>
+          </div>
+          <div id="srvCloneRow" class="flex items-center gap-2 text-[11px]">
+            <label class="flex-1 cursor-pointer text-center bg-violet-50 hover:bg-violet-100 text-violet-700 font-semibold py-2 rounded-xl">
+              🎤 کلون صدا از نمونه‌ی WAV (۱ تا ۵ ثانیه)
+              <input type="file" accept="audio/*" class="hidden" onchange="srvUploadVoice(this)"/>
+            </label>
+          </div>
+          <label class="flex items-start gap-2 text-xs text-slate-600">
+            <input type="checkbox" id="srvBilingual" onchange="neuralCacheClear()" class="rounded text-indigo-600 mt-0.5"/>
+            <span>خوانش دوزبانه: عبارت‌های انگلیسی با مدل انگلیسی Piper (اگر نصب شده باشد) خوانده شوند.</span>
+          </label>
+          <label class="flex items-start gap-2 text-xs text-slate-600">
+            <input type="checkbox" id="srvMastering" checked onchange="neuralCacheClear()" class="rounded text-indigo-600 mt-0.5"/>
+            <span>مسترینگ استودیویی (تراز بلندی ‎−۱۶٫۵ LUFS و حذف نویز بم)</span>
+          </label>
+
+          <details class="border border-slate-200 rounded-xl p-3">
+            <summary class="text-xs font-bold text-slate-700 cursor-pointer">📦 مدیریت مدل‌ها (دانلود با یک کلیک)</summary>
+            <div id="srvModelList" class="mt-3 space-y-2"></div>
+            <p id="srvModelMsg" class="text-[11px] text-slate-500 mt-2"></p>
+          </details>
+
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="srvOpenPodcast()" class="bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold py-2 rounded-xl">🎙️ تبدیل فصل به پادکست</button>
+            <button onclick="srvClearCache()" class="bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold py-2 rounded-xl">🗑️ پاک‌کردن کش سرور</button>
+          </div>
+          <p id="srvLanText" class="text-[11px] text-slate-500"></p>
+        </div>
+      </div>
+
+      <!-- Local (MMS) Model Panel -->
+      <div id="localTTSPanel" class="hidden space-y-3">
+        <div class="bg-violet-50 border border-violet-200 rounded-xl p-3 text-xs text-violet-900 leading-relaxed">
+          🧠 مدل عصبی سبک روی <b>دستگاه خودتان</b> اجرا می‌شود؛ متن کتاب هیچ‌جا ارسال نمی‌شود. بار اول مدل (حدود ۳۸ مگابایت) دانلود و در مرورگر ذخیره می‌شود. اعداد پیش از خوانش به حروف تبدیل می‌شوند.
+        </div>
+        <div>
+          <label class="block text-xs text-slate-500 mb-1">مدل صوتی:</label>
+          <select id="localModelSelect" onchange="onLocalModelChange()" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs bg-white">
+            <option value="payam1394/traxlate-mms-tts-fas">فارسی — MMS-TTS (VITS، جامعه‌ی کاربری)</option>
+            <option value="custom">مدل دلخواه (شناسه‌ی Hugging Face)…</option>
+          </select>
+          <input id="localModelCustom" dir="ltr" placeholder="user/model-name" class="hidden mt-2 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"/>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs text-slate-500 mb-1">پردازنده:</label>
+            <select id="localDevice" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs bg-white">
+              <option value="wasm">CPU (سازگار)</option>
+              <option value="webgpu">GPU — WebGPU (آزمایشی)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs text-slate-500 mb-1">سرعت پخش:</label>
+            <select id="localSpeed" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs bg-white">
+              <option value="0.85">آرام (0.85x)</option>
+              <option value="1.0" selected>معمولی (1.0x)</option>
+              <option value="1.15">کمی تند (1.15x)</option>
+              <option value="1.3">تند (1.3x)</option>
+            </select>
+          </div>
+        </div>
+        <button id="localLoadBtn" onclick="loadLocalModel()" class="w-full py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-bold transition">دانلود و آماده‌سازی مدل</button>
+        <div id="localProgWrap" class="hidden">
+          <div class="h-2 bg-slate-200 rounded-full overflow-hidden"><div id="localProg" class="h-full bg-violet-500 transition-all" style="width:0%"></div></div>
+          <p id="localProgText" class="text-[11px] text-slate-500 mt-1"></p>
+        </div>
+        <p id="localModelState" class="text-[11px] text-slate-500">مدل هنوز بارگذاری نشده است.</p>
+      </div>
+
+      <!-- Cloud TTS Panel -->
+      <div id="cloudTTSPanel" class="space-y-3">
+        <div class="bg-emerald-50/80 border border-emerald-200 rounded-xl p-3 text-xs text-emerald-900 leading-relaxed">
+          ✅ بدون نیاز به نصب یا دانلود. اگر اینترنت قطع باشد، به‌طور خودکار به صدای آفلاین مرورگر تغییر می‌کند.
+        </div>
+        <div class="bg-sky-50 border border-sky-200 rounded-xl p-3 text-xs text-sky-800 leading-relaxed">
+          🔒 <b>توجه:</b> این موتور از سرویس غیررسمی گوگل ترجمه استفاده می‌کند و متن هر جمله به سرورهای گوگل ارسال می‌شود. برای محتوای خصوصی از Piper/MMS محلی یا صدای مرورگر استفاده کنید. این سرویس ممکن است بدون اطلاع قبلی محدود شود.
+        </div>
+        <div>
+          <label class="block text-xs text-slate-500 mb-1">سرعت پخش:</label>
+          <select id="cloudSpeed" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs bg-white">
+            <option value="0.75">خیلی آرام (0.75x)</option>
+            <option value="0.85">آرام (0.85x)</option>
+            <option value="1.0" selected>معمولی (1.0x)</option>
+            <option value="1.15">کمی تند (1.15x)</option>
+            <option value="1.3">تند (1.3x)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Browser TTS Panel -->
+      <div id="browserTTSPanel" class="hidden space-y-3">
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label class="text-xs text-slate-500">گوینده فارسی سیستم:</label>
+            <button onclick="loadVoices()" class="text-[11px] text-indigo-600 hover:underline">بروزرسانی لیست</button>
+          </div>
+          <select id="voiceSelect" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs bg-white focus:outline-none focus:border-indigo-500"></select>
+          <p id="voiceWarning" class="hidden mt-1.5 text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-2 leading-relaxed">
+            ⚠️ صدای فارسی آفلاین روی مرورگر شما نصب نیست. از Piper محلی، موتور آنلاین یا <b>Microsoft Edge</b> استفاده کنید.
+          </p>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <div class="flex justify-between text-xs text-slate-500 mb-1"><span>سرعت</span><span id="rateVal" class="font-bold text-indigo-600">1.0x</span></div>
+            <input type="range" id="rateRange" min="0.6" max="1.8" step="0.1" value="1.0" oninput="document.getElementById('rateVal').textContent=this.value+'x'" class="w-full accent-indigo-600"/>
+          </div>
+          <div>
+            <div class="flex justify-between text-xs text-slate-500 mb-1"><span>زیر و بمی</span><span id="pitchVal" class="font-bold text-indigo-600">1.0</span></div>
+            <input type="range" id="pitchRange" min="0.7" max="1.3" step="0.05" value="1.0" oninput="document.getElementById('pitchVal').textContent=this.value" class="w-full accent-indigo-600"/>
+          </div>
+        </div>
+      </div>
+
+      <label class="flex items-center gap-2 text-xs text-slate-600">
+        <input type="checkbox" id="normNumbers" checked onchange="neuralCacheClear()" class="rounded text-indigo-600"/>
+        خواندن اعداد، تاریخ، ساعت و درصد به حروف فارسی (مثلاً ۱۴۰۵/۰۹/۰۶ ← ششم آذر ...)
+      </label>
+
+      <!-- Status Box -->
+      <div id="audioStatusBox" class="text-[11px] text-slate-500 bg-slate-50 border border-slate-200/80 rounded-xl px-3 py-2 flex items-center justify-between gap-2">
+        <span>وضعیت:</span>
+        <span id="audioStatusText" class="font-semibold text-indigo-600 text-left">آماده پخش</span>
+      </div>
+
+      <!-- Listening extras: sleep timer + ambient -->
+      <details class="border-t border-slate-100 pt-3">
+        <summary class="text-xs font-bold text-slate-700 flex items-center justify-between">
+          <span>🌙 تایمر خواب و صدای محیطی</span><span class="text-slate-400">▾</span>
+        </summary>
+        <div class="mt-3 space-y-3">
+          <div>
+            <label class="block text-xs text-slate-500 mb-1">تایمر خواب:</label>
+            <select id="sleepTimerSelect" onchange="setSleepTimer(this.value)" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs bg-white">
+              <option value="0">خاموش</option>
+              <option value="end_of_sentence">توقف در پایان جمله‌ی فعلی</option>
+              <option value="end_of_chapter">توقف در پایان فصل فعلی</option>
+              <option value="10">۱۰ دقیقه</option>
+              <option value="15">۱۵ دقیقه</option>
+              <option value="30">۳۰ دقیقه</option>
+              <option value="45">۴۵ دقیقه</option>
+              <option value="60">۶۰ دقیقه</option>
+            </select>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs text-slate-500 mb-1">صدای محیطی:</label>
+              <select id="ambientPresetSelect" onchange="updateLiveAmbient()" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs bg-white">
+                <option value="none">بدون صدا</option>
+                <option value="rain">باران ملایم</option>
+                <option value="fireplace">شومینه</option>
+                <option value="focus_pad">پد تمرکز</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs text-slate-500 mb-1">بلندی صدای محیط:</label>
+              <input type="range" id="ambientLevelRange" min="0.05" max="1" step="0.05" value="0.35" oninput="updateLiveAmbient()" class="w-full accent-indigo-600 mt-2"/>
+            </div>
+          </div>
+          <p class="text-[11px] text-slate-400">صدای محیطی هنگام صحبت راوی خودکار کم می‌شود (Auto-Ducking).</p>
+        </div>
+      </details>
+
+      <!-- Export / Bookmark -->
+      <div class="pt-2 border-t border-slate-100 flex flex-wrap gap-2">
+        <button onclick="downloadTextFile()" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold py-2 px-3 rounded-xl transition">📥 ذخیره متن (.txt)</button>
+        <button onclick="saveBookmark()" class="flex-1 bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-semibold py-2 px-3 rounded-xl transition">🔖 ذخیره نشانک</button>
+        <button onclick="openExportModal()" class="flex-1 bg-violet-50 hover:bg-violet-100 text-violet-700 text-xs font-semibold py-2 px-3 rounded-xl transition">💿 دانلود صوت</button>
+      </div>
+    </div>
+
+  </div><!-- end right col -->
+
+  <!-- ===== LEFT COLUMN ===== -->
+  <div class="lg:col-span-7 flex flex-col gap-5">
+
+    <!-- Audio Player Bar -->
+    <div class="bg-gradient-to-l from-indigo-900 via-indigo-800 to-violet-900 text-white rounded-3xl p-5 shadow-xl shadow-indigo-200/60">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <div class="min-w-0">
+          <span class="text-[11px] tracking-wider bg-white/15 px-2.5 py-0.5 rounded-full text-indigo-100">پخش‌کننده</span>
+          <span id="sleepCountdownBadge" class="hidden text-[11px] bg-amber-400/90 text-indigo-950 px-2 py-0.5 rounded-full mr-1"></span>
+          <h3 id="nowPlayingTitle" class="text-base font-bold mt-1 truncate max-w-md">آماده برای پخش کتاب...</h3>
+          <p id="chapterLabel" class="text-[11px] text-indigo-200 truncate max-w-md"></p>
+        </div>
+        <div class="text-left text-xs text-indigo-200">
+          <div id="sentenceCounter">جمله ۰ از ۰</div>
+          <div id="timeEstimate" class="text-[11px] opacity-80">زمان باقی‌مانده: —</div>
+        </div>
+      </div>
+
+      <div class="w-full bg-white/20 h-2.5 rounded-full overflow-hidden mb-4 cursor-pointer" onclick="seekProgress(event)" title="برای پرش کلیک کنید">
+        <div id="progressBar" class="bg-amber-400 h-full w-0 progress-bar-animated"></div>
+      </div>
+
+      <div class="flex items-center justify-center gap-3 sm:gap-4">
+        <button onclick="prevChapter()" title="فصل قبلی" class="p-2 rounded-full bg-white/10 hover:bg-white/20 transition text-xs">⏮</button>
+        <button onclick="prevSentence()" title="جمله قبلی (→)" class="p-2.5 rounded-full bg-white/10 hover:bg-white/20 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+        </button>
+        <button id="playPauseBtn" onclick="togglePlay()" class="px-6 py-3 rounded-2xl bg-amber-400 hover:bg-amber-300 text-indigo-950 font-extrabold text-sm shadow-lg flex items-center gap-2 transition transform active:scale-95">
+          <span id="playIcon">▶</span><span id="playLabel">پخش</span>
+        </button>
+        <button onclick="stopAudio()" title="توقف کامل (Esc)" class="p-2.5 rounded-full bg-white/10 hover:bg-white/20 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 10a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 01-1-1v-4z"/></svg>
+        </button>
+        <button onclick="nextSentence()" title="جمله بعدی (←)" class="p-2.5 rounded-full bg-white/10 hover:bg-white/20 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+        </button>
+        <button onclick="nextChapter()" title="فصل بعدی" class="p-2 rounded-full bg-white/10 hover:bg-white/20 transition text-xs">⏭</button>
+        <button onclick="highlightCurrentSentence()" title="هایلایت جمله (H)" class="p-2 rounded-full bg-white/10 hover:bg-white/20 transition text-xs">⭐</button>
+      </div>
+
+      <div class="mt-3 text-center text-[10px] text-indigo-300/70">
+        <span class="kbd">Space</span> پخش/مکث &nbsp; <span class="kbd">←</span><span class="kbd">→</span> قبلی/بعدی &nbsp; <span class="kbd">H</span> هایلایت &nbsp; <span class="kbd">Esc</span> توقف
+      </div>
+    </div>
+
+    <!-- Reader / Editor Tabs -->
+    <div class="bg-white rounded-3xl p-5 shadow-sm border border-slate-100 flex-1 flex flex-col">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3 mb-3">
+        <div class="flex gap-2">
+          <button id="viewReaderBtn" onclick="switchView('reader')" class="text-xs font-bold px-3.5 py-1.5 rounded-xl bg-indigo-50 text-indigo-700">📖 مطالعه همزمان</button>
+          <button id="viewEditorBtn" onclick="switchView('editor')" class="text-xs font-medium px-3.5 py-1.5 rounded-xl text-slate-500 hover:bg-slate-50">✏️ ویرایش متن</button>
+        </div>
+        <div class="flex items-center gap-2">
+          <span id="editorDirtyBadge" class="hidden text-[10px] text-amber-700 bg-amber-50 px-2 py-0.5 rounded-lg">تغییرات اعمال‌نشده</span>
+          <button id="applyEditorBtn" onclick="applyEditorChanges()" style="display:none" class="text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 px-2.5 py-1 rounded-lg transition">✓ اعمال</button>
+          <span id="bookmarkBadge" class="hidden text-xs text-amber-700 bg-amber-50 px-2.5 py-1 rounded-lg font-medium"></span>
+        </div>
+      </div>
+
+      <div id="readerView" class="flex-1 min-h-[360px] max-h-[560px] overflow-y-auto p-4 bg-slate-50/70 rounded-2xl text-base leading-9 text-slate-800 text-justify"></div>
+      <textarea id="editorView" class="hidden flex-1 min-h-[360px] max-h-[560px] w-full p-4 bg-slate-50 rounded-2xl text-sm leading-8 text-slate-800 border border-slate-200 focus:outline-none focus:border-indigo-500"
+        placeholder="متن کتاب اینجا قرار می‌گیرد... (خطی که با # شروع شود تیتر فصل حساب می‌شود)"></textarea>
+    </div>
+
+  </div><!-- end left col -->
+</main>
+
+<!-- ===== HELP MODAL ===== -->
+<div id="helpModal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+  <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+    <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+      <h3 class="text-lg font-bold text-slate-900">راهنما و میانبرهای صفحه‌کلید</h3>
+      <button onclick="toggleHelpModal()" class="text-slate-400 hover:text-slate-700 text-xl font-bold">&times;</button>
+    </div>
+    <div class="space-y-3 text-xs text-slate-600 leading-relaxed">
+      <div class="bg-indigo-50 p-3 rounded-xl">
+        <p class="font-bold text-indigo-900 mb-2">⌨️ میانبرها:</p>
+        <div class="grid grid-cols-2 gap-1">
+          <div><span class="kbd">Space</span> پخش / مکث</div>
+          <div><span class="kbd">←</span> جمله بعدی</div>
+          <div><span class="kbd">→</span> جمله قبلی</div>
+          <div><span class="kbd">H</span> هایلایت جمله‌ی فعلی</div>
+          <div><span class="kbd">Esc</span> توقف کامل</div>
+        </div>
+      </div>
+      <div class="bg-violet-50 p-3 rounded-xl">
+        <p class="font-bold mb-1">🎙️ بهترین کیفیت آفلاین: Piper محلی</p>
+        <p>پنج صدای فارسی Piper (امیر، ژیرو، گنجی، گنجی ادبی، رضا ابراهیم) کاملاً داخل مرورگر اجرا می‌شوند. بعد از دانلود اول، بدون اینترنت هم کار می‌کنند و از منوی «💿 خروجی صوتی» می‌توانید فایل WAV یا MP3 همراه با زیرنویس SRT/LRC بگیرید.</p>
+      </div>
+      <div class="bg-emerald-50 p-3 rounded-xl">
+        <p class="font-bold mb-1">🔊 صدای سیستم:</p>
+        <p>در <b>Microsoft Edge</b> صدای Dilara / Farid (Natural) رایگان در دسترس است. روی اندروید هم Google TTS فارسی پشتیبانی می‌شود.</p>
+      </div>
+      <div class="bg-sky-50 p-3 rounded-xl">
+        <p class="font-bold mb-1">📄 PDF اسکن‌شده:</p>
+        <p>دکمه‌ی «🔍 OCR اجباری» صفحات را با Tesseract (زبان فارسی) داخل مرورگر می‌خواند. بار اول داده‌ی زبان فارسی (چند مگابایت) دانلود می‌شود.</p>
+      </div>
+      <div class="bg-amber-50 p-3 rounded-xl">
+        <p class="font-bold mb-1">✏️ ویرایش متن و تلفظ:</p>
+        <p>در تب «ویرایش متن» متن را اصلاح کنید؛ خطی که با <b>#</b> شروع شود تیتر فصل است. از «🔤 تلفظ و اعداد» برای واژه‌هایی که بد خوانده می‌شوند قانون جایگزینی بسازید.</p>
+      </div>
+    </div>
+    <button onclick="toggleHelpModal()" class="w-full bg-indigo-600 text-white font-semibold py-2.5 rounded-xl text-sm">متوجه شدم</button>
+  </div>
+</div>
+
+<!-- ===== BOOKMARK RESTORE MODAL ===== -->
+<div id="bookmarkModal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+  <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-2xl">
+    <div class="text-center space-y-3">
+      <div class="text-4xl">🔖</div>
+      <h3 class="text-base font-bold text-slate-900">نشانک قبلی پیدا شد</h3>
+      <p class="text-sm text-slate-600 whitespace-pre-line" id="bookmarkModalMsg"></p>
+      <div class="flex gap-3 mt-2">
+        <button onclick="restoreBookmark()" class="flex-1 bg-indigo-600 text-white text-sm font-semibold py-2 rounded-xl">ادامه از نشانک</button>
+        <button onclick="dismissBookmark()" class="flex-1 bg-slate-100 text-slate-700 text-sm font-semibold py-2 rounded-xl">از ابتدا</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== HIGHLIGHTS MODAL ===== -->
+<div id="highlightsModal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+  <div class="bg-white rounded-3xl max-w-2xl w-full p-6 shadow-2xl space-y-4 max-h-[90vh] flex flex-col">
+    <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+      <h3 class="text-lg font-bold text-slate-900">⭐ جزوه‌ی نکات کلیدی</h3>
+      <button onclick="closeModal('highlightsModal')" class="text-slate-400 hover:text-slate-700 text-xl font-bold">&times;</button>
+    </div>
+    <div id="highlightsListBox" class="flex-1 overflow-y-auto space-y-2"></div>
+    <div class="flex flex-wrap gap-2 pt-2 border-t border-slate-100">
+      <button onclick="exportHighlightsMarkdown()" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold py-2 rounded-xl">📝 خروجی Markdown</button>
+      <button onclick="exportHighlightsTxt()" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold py-2 rounded-xl">📄 خروجی متنی</button>
+      <button onclick="clearAllHighlights()" class="bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold py-2 px-3 rounded-xl">حذف همه</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== PRONUNCIATION MODAL ===== -->
+<div id="pronunciationModal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+  <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+    <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+      <h3 class="text-lg font-bold text-slate-900">🔤 فرهنگ تلفظ و نرمال‌ساز اعداد</h3>
+      <button onclick="closeModal('pronunciationModal')" class="text-slate-400 hover:text-slate-700 text-xl font-bold">&times;</button>
+    </div>
+    <div class="grid grid-cols-2 gap-1 bg-slate-100 p-1 rounded-xl text-xs font-semibold">
+      <button id="subTabDict" onclick="switchPronTab('dict')" class="py-2 rounded-lg bg-white text-indigo-700 shadow-sm">فرهنگ تلفظ</button>
+      <button id="subTabNorm" onclick="switchPronTab('norm')" class="py-2 rounded-lg text-slate-600">آزمایش نرمال‌ساز</button>
+    </div>
+    <div id="pronDictPanel" class="space-y-3">
+      <p class="text-[11px] text-slate-500 leading-relaxed">هر بار که واژه‌ی سمت راست در متن دیده شود، پیش از تولید صدا با املای سمت چپ جایگزین می‌شود (متن نمایشی تغییر نمی‌کند). مثال: «در مورد» ← «در موردِ».</p>
+      <div class="grid grid-cols-5 gap-2 items-center">
+        <input id="dictFromInput" placeholder="واژه در متن" class="col-span-2 rounded-xl border border-slate-200 px-3 py-2 text-xs"/>
+        <span class="text-center text-slate-400">←</span>
+        <input id="dictToInput" placeholder="تلفظ دلخواه" class="col-span-2 rounded-xl border border-slate-200 px-3 py-2 text-xs"/>
+      </div>
+      <button onclick="addPronunciationRule()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold py-2 rounded-xl">➕ افزودن قانون</button>
+      <div class="flex items-center justify-between text-[11px] text-slate-500">
+        <span id="dictCountBadge">0 قانون تلفظ</span>
+        <div class="flex gap-3">
+          <button onclick="addStarterPresets()" class="text-indigo-600 hover:underline">نمونه‌ها</button>
+          <button onclick="exportPronDict()" class="text-indigo-600 hover:underline">خروجی JSON</button>
+          <label class="text-indigo-600 hover:underline cursor-pointer">ورود JSON<input type="file" accept=".json,application/json" class="hidden" onchange="importPronDict(event)"/></label>
+        </div>
+      </div>
+      <div id="pronRulesList" class="border border-slate-200 rounded-xl divide-y divide-slate-100 max-h-60 overflow-y-auto"></div>
+    </div>
+    <div id="pronNormPanel" class="hidden space-y-3">
+      <p class="text-[11px] text-slate-500">متنی شامل عدد، تاریخ، ساعت یا درصد بنویسید تا ببینید راوی چه چیزی خواهد خواند.</p>
+      <textarea id="normInputTest" rows="3" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs">در تاریخ ۱۴۰۵/۰۹/۰۶ ساعت ۱۰:۳۰، قیمت ۲۵٪ کاهش یافت و به 1,250,000 تومان رسید؛ نسخه ۳.۵ منتشر شد.</textarea>
+      <button onclick="testNumberNormalizer()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold py-2 rounded-xl">نمایش خوانش</button>
+      <div id="normOutputTest" class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs leading-7 min-h-[3rem]"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== PODCAST MODAL (server) ===== -->
+<div id="podcastModal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+  <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-3 max-h-[90vh] overflow-y-auto">
+    <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+      <h3 class="text-lg font-bold text-slate-900">🎙️ پادکست گفت‌وگومحور</h3>
+      <button onclick="closeModal('podcastModal')" class="text-slate-400 hover:text-slate-700 text-xl font-bold">&times;</button>
+    </div>
+    <p class="text-[11px] leading-relaxed text-slate-500">فصل فعلی (حداکثر حدود ۴٬۵۰۰ نویسه) به گفت‌وگوی دو مجری تبدیل می‌شود. اگر Ollama روی سیستم اجرا باشد از آن استفاده می‌شود، وگرنه موتور آفلاین داخلی. جمله‌های مهمان داخل «...» است تا با «صدای دیالوگ» خوانده شود.</p>
+    <div class="grid grid-cols-2 gap-2">
+      <input id="podHost" value="سارا" class="rounded-xl border border-slate-200 px-3 py-2 text-xs" placeholder="نام مجری"/>
+      <input id="podGuest" value="امیر" class="rounded-xl border border-slate-200 px-3 py-2 text-xs" placeholder="نام مهمان"/>
+    </div>
+    <button id="podGenBtn" onclick="srvGeneratePodcast()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold py-2 rounded-xl">ساخت متن پادکست</button>
+    <p id="podSource" class="text-[11px] text-slate-500"></p>
+    <textarea id="podScript" rows="10" class="w-full rounded-xl border border-slate-200 p-3 text-xs leading-6 hidden"></textarea>
+    <div id="podActions" class="hidden flex gap-2">
+      <button onclick="srvUsePodcast()" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold py-2 rounded-xl">خواندن این متن (و تنظیم دو صدا)</button>
+      <button onclick="navigator.clipboard.writeText(document.getElementById('podScript').value)" class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold py-2 px-4 rounded-xl">کپی</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== AUDIO EXPORT MODAL ===== -->
+<div id="exportModal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+  <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+    <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+      <h3 class="text-lg font-bold text-slate-900">💿 ساخت فایل کتاب صوتی</h3>
+      <button onclick="closeExportModal()" class="text-slate-400 hover:text-slate-700 text-xl font-bold">&times;</button>
+    </div>
+    <div id="exportEngineNote" class="text-xs leading-relaxed rounded-xl p-3 bg-violet-50 border border-violet-200 text-violet-900"></div>
+    <div class="grid grid-cols-2 gap-3">
+      <div><label class="block text-xs text-slate-500 mb-1">از جمله:</label><input type="number" id="exportFrom" min="1" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"/></div>
+      <div><label class="block text-xs text-slate-500 mb-1">تا جمله:</label><input type="number" id="exportTo" min="1" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"/></div>
+    </div>
+    <div class="flex flex-wrap gap-2 text-[11px]">
+      <button onclick="setExportRange('chapter')" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1 rounded-lg">فصل فعلی</button>
+      <button onclick="setExportRange('fromHere')" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1 rounded-lg">از جمله‌ی فعلی تا آخر</button>
+      <button onclick="setExportRange('all')" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-1 rounded-lg">کل متن</button>
+    </div>
+    <div class="grid grid-cols-2 gap-3">
+      <div>
+        <label class="block text-xs text-slate-500 mb-1">فرمت:</label>
+        <select id="exportFormat" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs bg-white">
+          <option value="mp3">MP3 (حجم کم، ۶۴kbps)</option>
+          <option value="wav">WAV (بدون افت کیفیت)</option>
+        </select>
+      </div>
+      <div>
+        <label class="block text-xs text-slate-500 mb-1">مکث بین جمله‌ها:</label>
+        <select id="exportGap" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs bg-white">
+          <option value="200">کوتاه (۰٫۲ ثانیه)</option>
+          <option value="350" selected>معمولی (۰٫۳۵ ثانیه)</option>
+          <option value="600">بلند (۰٫۶ ثانیه)</option>
+        </select>
+      </div>
+    </div>
+    <div class="space-y-1.5 text-xs text-slate-600">
+      <label class="flex items-center gap-2"><input type="checkbox" id="exportSubs" checked class="rounded text-indigo-600"/> زیرنویس همگام (SRT و LRC)</label>
+      <label class="flex items-center gap-2"><input type="checkbox" id="exportChapters" class="rounded text-indigo-600"/> هر فصل یک فایل جدا (بسته‌ی ZIP)</label>
+    </div>
+    <p id="exportEstimate" class="text-[11px] text-slate-500"></p>
+    <div id="exportProgWrap" class="hidden space-y-1">
+      <div class="h-2 bg-slate-200 rounded-full overflow-hidden"><div id="exportProg" class="h-full bg-violet-500 transition-all" style="width:0%"></div></div>
+      <p id="exportProgText" class="text-[11px] text-slate-500"></p>
+    </div>
+    <div id="srvExportBox" class="hidden rounded-xl border border-sky-200 bg-sky-50 p-3 space-y-2">
+      <p class="text-xs font-bold text-sky-900">🖥️ ساخت روی سرور (سریع‌تر، با M4B فصل‌بندی‌شده و صدای محیطی)</p>
+      <p class="text-[11px] leading-relaxed text-sky-800">بازه‌ی بالا را با موتور و گوینده‌ی تب «سرور» می‌سازد؛ مسترینگ و ادغام روی سرور انجام می‌شود و صفحه می‌تواند در پس‌زمینه بماند. صدای محیطی از تنظیمات «تایمر خواب و صدای محیطی» خوانده می‌شود.</p>
+      <div class="flex items-center gap-2 text-xs text-sky-900">
+        <select id="srvExportFormat" class="rounded-lg border border-sky-200 px-2 py-1 bg-white text-xs">
+          <option value="m4b">M4B (فصل‌بندی‌شده)</option>
+          <option value="mp3">MP3</option>
+          <option value="wav">WAV</option>
+        </select>
+        <button id="srvExportBtn" onclick="srvStartExport()" class="flex-1 bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold py-2 rounded-lg">شروع ساخت روی سرور</button>
+      </div>
+      <div id="srvExportProgWrap" class="hidden">
+        <div class="h-2 bg-sky-100 rounded-full overflow-hidden"><div id="srvExportProg" class="h-full bg-sky-500 transition-all" style="width:0%"></div></div>
+        <p id="srvExportText" class="text-[11px] text-sky-900 mt-1"></p>
+      </div>
+    </div>
+    <div id="batchBox" class="rounded-xl border border-emerald-200 bg-emerald-50 p-3 space-y-2">
+      <p class="text-xs font-bold text-emerald-900">🤖 ساخت خودکار کل کتاب EPUB، دسته به دسته</p>
+      <p class="text-[11px] leading-relaxed text-emerald-800">کل کتاب را خودش دسته به دسته می‌سازد و بعد از تمام شدن هر دسته، یک ZIP دانلود می‌کند. اگر وسط کار صفحه بسته شد، دفعه‌ی بعد از همان دسته ادامه می‌دهد. تب را باز و جلوی چشم نگه دارید.</p>
+      <div class="flex items-center gap-2 text-xs text-emerald-900">
+        <label for="batchSize">هر دسته:</label>
+        <select id="batchSize" class="rounded-lg border border-emerald-200 px-2 py-1 bg-white text-xs">
+          <option value="3">۳ فصل</option>
+          <option value="5" selected>۵ فصل</option>
+          <option value="10">۱۰ فصل</option>
+        </select>
+        <button id="batchStartBtn" onclick="startBatchExport()" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold py-2 rounded-lg">شروع ساخت خودکار کل کتاب</button>
+      </div>
+      <p id="batchStatus" class="text-[11px] text-emerald-900 font-semibold"></p>
+    </div>
+    <div class="flex gap-2">
+      <button id="exportStartBtn" onclick="startAudioExport()" class="flex-1 bg-violet-600 hover:bg-violet-700 text-white text-sm font-semibold py-2.5 rounded-xl">شروع ساخت فایل</button>
+      <button id="exportCancelBtn" onclick="cancelAudioExport()" class="hidden bg-rose-50 hover:bg-rose-100 text-rose-700 text-sm font-semibold py-2.5 px-4 rounded-xl">لغو</button>
+    </div>
+  </div>
+</div>
+
+
+
+<script>
+// ============================================================
+//  STATE
+// ============================================================
+let pdfDoc       = null;
+let lastPDFFile  = null;           // for retry
+let sentences    = [];             // display text per item
+let isHeading    = [];             // parallel: true if item is a chapter heading
+let headingIdx   = [];             // sorted indices of headings
+let wordPrefix   = [0];            // prefix sums of word counts (fast time estimate)
+let currentIndex = 0;
+
+// play states: 'idle' | 'playing' | 'paused'
+let playState    = 'idle';
+let engine       = 'cloud';
+const NEURAL_ENGINES = ['piper', 'local', 'server'];
+let cloudAudio   = null;           // HTML Audio element for current clip (cloud / neural)
+let playToken    = 0;              // bumped on stop/jump (NOT on pause) to cancel stale callbacks
+let speakSeq     = 0;              // bumped on every speakCurrentSentence (guards async synth races)
+let keepAliveTimer = null;
+let currentBookName = 'کتاب فارسی';
+
+let editorDirty  = false;
+let editorDebounceTimer = null;
+let extractCancelled = false;
+let pendingBookmark = null;
+let epubChaptersData = [];         // [{ title, lines[] }]
+
+// Sleep timer
+let sleepTimerInterval = null, sleepEndTime = null, sleepMode = '0';
+
+// Pronunciation rules & highlights
+let pronRules = [];
+try { pronRules = JSON.parse(localStorage.getItem('avaketab_pron_rules') || '[]'); } catch { pronRules = []; }
+let highlights = [];
+
+// ============================================================
+//  BOOT
+// ============================================================
+function showPdfJsError() {
+  const b = document.getElementById('pdfJsBanner');
+  if (b) b.classList.remove('hidden');
+}
+
+const sampleText = "# به آواکتاب ۶ خوش آمدید\nاین برنامه کتاب‌های PDF، EPUB، Word و متنی فارسی را به کتاب صوتی تبدیل می‌کند. همه‌ی پردازش داخل مرورگر شما انجام می‌شود. در تاریخ ۱۴۰۵/۰۹/۰۶ پنج صدای فارسی Piper به برنامه اضافه شد و حالا می‌توانید فایل MP3 همراه با زیرنویس دانلود کنید. «دیالوگ‌های داخل گیومه می‌توانند با صدای دیگری خوانده شوند!» همین الان دکمه‌ی پخش را بزنید تا صدای راوی را آزمایش کنید.";
+
+window.addEventListener('DOMContentLoaded', () => {
+  updateDarkBtn();
+  loadVoices();
+  if ('speechSynthesis' in window && speechSynthesis.onvoiceschanged !== undefined) {
+    speechSynthesis.onvoiceschanged = loadVoices;
+  }
+  const savedEngine = localStorage.getItem('avaketab_engine');
+  const savedPiper = localStorage.getItem('avaketab_piper_voice');
+  if (savedPiper && document.querySelector(`#piperVoiceSelect option[value="${CSS.escape(savedPiper)}"]`)) {
+    document.getElementById('piperVoiceSelect').value = savedPiper;
+  }
+  applyEngineUI(ENGINE_UI[savedEngine] ? savedEngine : 'cloud');
+  processText(sampleText, false);
+  loadHighlightsForBook();
+  renderPronRules();
+  setupEditorEvents();
+  setupKeyboardShortcuts();
+  refreshPiperCachedList();
+});
+
+// ============================================================
+//  STATUS / UTIL
+// ============================================================
+function setStatus(msg, isError = false) {
+  const el = document.getElementById('audioStatusText');
+  if (!el) return;
+  el.textContent = msg;
+  el.className = isError ? 'font-semibold text-rose-600 text-left' : 'font-semibold text-indigo-600 text-left';
+}
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+function downloadBlob(blob, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+}
+function loadScriptOnce(src, globalName) {
+  if (globalName && window[globalName]) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = src; s.async = true;
+    s.onload = () => resolve();
+    s.onerror = () => reject(new Error('بارگذاری کتابخانه ناموفق بود: ' + src.split('/').slice(-2).join('/')));
+    document.head.appendChild(s);
+  });
+}
+const faDigits = n => String(n).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[d]);
+
+// ============================================================
+//  DARK MODE
+// ============================================================
+function updateDarkBtn() {
+  document.getElementById('darkModeBtn').textContent = document.documentElement.classList.contains('dark') ? '☀️' : '🌙';
+}
+function toggleDarkMode() {
+  const isDark = document.documentElement.classList.toggle('dark');
+  localStorage.setItem('avaketab_dark', isDark ? '1' : '0');
+  updateDarkBtn();
+}
+
+// ============================================================
+//  VOICES (browser speechSynthesis)
+// ============================================================
+function loadVoices() {
+  if (!('speechSynthesis' in window)) return;
+  const voices = speechSynthesis.getVoices();
+  const select = document.getElementById('voiceSelect');
+  const prev = select.value;
+  while (select.firstChild) select.removeChild(select.firstChild);
+  const persianVoices = voices.filter(v =>
+    v.lang.toLowerCase().startsWith('fa') || /persian|farsi|dilara|farid/i.test(v.name));
+  const list = persianVoices.length ? persianVoices : voices;
+  document.getElementById('voiceWarning').classList.toggle('hidden', persianVoices.length > 0);
+  list.forEach((v, idx) => {
+    const opt = document.createElement('option');
+    opt.value = v.name;
+    opt.textContent = `${v.name} (${v.lang})`;
+    if (v.name === prev || (!prev && idx === 0)) opt.selected = true;
+    select.appendChild(opt);
+  });
+}
+
+// ============================================================
+//  ENGINE SWITCH
+// ============================================================
+const ENGINE_UI = {
+  piper:   ['tabPiperTTS','piperTTSPanel','Piper محلی'],
+  local:   ['tabLocalTTS','localTTSPanel','مدل MMS محلی'],
+  server:  ['tabServerTTS','serverTTSPanel','موتور سرور'],
+  cloud:   ['tabCloudTTS','cloudTTSPanel','راوی آنلاین گوگل'],
+  browser: ['tabBrowserTTS','browserTTSPanel','صدای آفلاین مرورگر']
+};
+function applyEngineUI(mode) {
+  engine = mode;
+  for (const [k,[tab,panel]] of Object.entries(ENGINE_UI)) {
+    const t = document.getElementById(tab), p = document.getElementById(panel);
+    if (!t || !p) continue;
+    t.className = k === mode ? 'py-2 rounded-lg bg-white text-indigo-700 shadow-sm transition'
+                             : 'py-2 rounded-lg text-slate-600 hover:text-slate-900 transition';
+    p.classList.toggle('hidden', k !== mode);
+  }
+}
+function switchEngine(mode) {
+  stopAudio();
+  applyEngineUI(mode);
+  neuralCacheClear();
+  localStorage.setItem('avaketab_engine', mode);
+  setStatus(ENGINE_UI[mode][2]);
+}
+function switchEngineQuiet(mode) { applyEngineUI(mode); }
+
+// ============================================================
+//  FILE INPUT & DRAG/DROP (PDF / EPUB / DOCX / TXT)
+// ============================================================
+const pdfInput = document.getElementById('pdfInput');
+const dropZone = document.getElementById('dropZone');
+pdfInput.addEventListener('change', e => { if (e.target.files.length > 0) handleFile(e.target.files[0]); e.target.value = ''; });
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('border-indigo-500','bg-indigo-100/60'); });
+dropZone.addEventListener('dragleave', () => { dropZone.classList.remove('border-indigo-500','bg-indigo-100/60'); });
+dropZone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropZone.classList.remove('border-indigo-500','bg-indigo-100/60');
+  if (e.dataTransfer.files.length > 0) handleFile(e.dataTransfer.files[0]);
+});
+
+function retryPDFLoad() { if (lastPDFFile) handleFile(lastPDFFile); }
+
+function setBookName(file) {
+  currentBookName = file.name.replace(/\.(pdf|epub|docx|txt|md)$/i, '');
+  document.getElementById('fileNameDisplay').textContent = `📄 ${file.name}`;
+  document.getElementById('nowPlayingTitle').textContent = currentBookName;
+}
+
+async function handleFile(file) {
+  const lower = file.name.toLowerCase();
+  lastPDFFile = file;
+  hidePdfError();
+  document.getElementById('scannedWarning').classList.add('hidden');
+  document.getElementById('pageControls').classList.add('hidden');
+  document.getElementById('epubControls').classList.add('hidden');
+
+  if (lower.endsWith('.txt') || lower.endsWith('.md') || file.type === 'text/plain') {
+    stopAudio(); setBookName(file);
+    try {
+      const txt = await file.text();
+      if (!txt.trim()) { showPdfError('فایل خالی است', 'این فایل متنی هیچ محتوایی ندارد.'); return; }
+      loadBookText(txt.replace(/^\uFEFF/, ''), 'فایل متنی بارگذاری شد');
+    } catch (e) { showPdfError('خطا در خواندن فایل متنی', e.message || 'نامشخص'); }
+    return;
+  }
+  if (lower.endsWith('.epub')) { stopAudio(); setBookName(file); return handleEpub(file); }
+  if (lower.endsWith('.docx')) { stopAudio(); setBookName(file); return handleDocx(file); }
+  if (lower.endsWith('.pdf') || file.type === 'application/pdf') return handlePDFFile(file);
+  showPdfError('فرمت پشتیبانی نمی‌شود', 'لطفاً فایل PDF، EPUB، Word (.docx)، TXT یا MD انتخاب کنید. (فرمت قدیمی .doc پشتیبانی نمی‌شود؛ آن را در Word با فرمت .docx ذخیره کنید.)');
+}
+
+function loadBookText(text, msg) {
+  processText(text, false);
+  loadHighlightsForBook();
+  checkAndOfferBookmark();
+  setStatus(`${msg} (${sentences.length} جمله) — آماده پخش`);
+}
+
+async function handlePDFFile(file) {
+  if (!window._pdfJsReady) { showPdfJsError(); showPdfError('PDF.js در دسترس نیست', 'کتابخانه‌ی خواندن PDF بارگذاری نشد. اینترنت را بررسی و صفحه را رفرش کنید.'); return; }
+  setBookName(file);
+  setStatus('در حال خواندن ساختار PDF...');
+  try {
+    const arrayBuffer = await file.arrayBuffer();
+    pdfDoc = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+    const total = pdfDoc.numPages;
+    document.getElementById('totalPagesBadge').textContent = `${total} صفحه`;
+    document.getElementById('startPage').max = total;
+    document.getElementById('endPage').max = total;
+    document.getElementById('startPage').value = 1;
+    document.getElementById('endPage').value = Math.min(20, total);
+    document.getElementById('pageControls').classList.remove('hidden');
+    setStatus(`آماده (${total} صفحه) — بازه را انتخاب و «استخراج» را بزنید`);
+  } catch (err) {
+    pdfDoc = null;
+    if (err && err.name === 'PasswordException') {
+      showPdfError('PDF رمزگذاری شده', 'این فایل PDF دارای رمز عبور است. ابتدا با نرم‌افزار مناسب قفل فایل را بردارید.');
+    } else if (err && err.name === 'InvalidPDFException') {
+      showPdfError('فایل PDF معتبر نیست', 'این فایل آسیب‌دیده یا ناقص است. یک فایل PDF سالم دیگر امتحان کنید.');
+    } else {
+      showPdfError('خطا در باز کردن فایل', `جزئیات: ${err ? err.message : 'نامشخص'}`);
+    }
+  }
+}
+
+function showPdfError(title, msg) {
+  document.getElementById('pdfErrorTitle').textContent = title;
+  document.getElementById('pdfErrorMsg').textContent = msg;
+  document.getElementById('pdfErrorAlert').classList.remove('hidden');
+  setStatus(title, true);
+}
+function hidePdfError() { document.getElementById('pdfErrorAlert').classList.add('hidden'); }
+
+// ---------- EPUB (client-side, ported from AME studio) ----------
+async function waitForJSZip() {
+  for (let i = 0; i < 50 && !window.JSZip; i++) await new Promise(r => setTimeout(r, 100));
+  if (!window.JSZip) throw new Error('کتابخانه JSZip بارگذاری نشد؛ اتصال اینترنت را بررسی کنید.');
+}
+
+async function extractEpubClientSide(file) {
+  await waitForJSZip();
+  const zip = await JSZip.loadAsync(await file.arrayBuffer());
+  const containerEntry = zip.file('META-INF/container.xml');
+  if (!containerEntry) throw new Error('فایل META-INF/container.xml در EPUB یافت نشد.');
+  const parser = new DOMParser();
+  const containerDoc = parser.parseFromString(await containerEntry.async('text'), 'application/xml');
+  const rootfileEl = containerDoc.querySelector('rootfile');
+  const opfPath = rootfileEl ? rootfileEl.getAttribute('full-path') : 'OEBPS/content.opf';
+  const opfDir = opfPath.includes('/') ? opfPath.slice(0, opfPath.lastIndexOf('/')) : '';
+  const opfEntry = zip.file(opfPath);
+  if (!opfEntry) throw new Error('فایل content.opf در EPUB یافت نشد.');
+  const opfDoc = parser.parseFromString(await opfEntry.async('text'), 'application/xml');
+
+  const manifestMap = {};
+  opfDoc.querySelectorAll('manifest > item').forEach(it => {
+    const id = it.getAttribute('id'), href = it.getAttribute('href');
+    if (id && href) manifestMap[id] = href;
+  });
+  const spineHrefs = [];
+  opfDoc.querySelectorAll('spine > itemref').forEach(ref => {
+    const idref = ref.getAttribute('idref');
+    if (idref && manifestMap[idref]) {
+      const href = decodeURIComponent(manifestMap[idref]).split('#')[0];
+      spineHrefs.push(opfDir ? `${opfDir}/${href}` : href);
+    }
+  });
+
+  const chapters = [];
+  for (const href of spineHrefs) {
+    const entry = zip.file(href);
+    if (!entry) continue;
+    let doc = parser.parseFromString(await entry.async('text'), 'application/xhtml+xml');
+    if (doc.querySelector('parsererror')) doc = parser.parseFromString(await entry.async('text'), 'text/html');
+    const titleEl = doc.querySelector('h1, h2, h3, title');
+    const lines = [];
+    const blocks = doc.body ? doc.body.querySelectorAll('h1, h2, h3, h4, p, li, blockquote, div:not(:has(p, div, li, h1, h2, h3, h4))') : [];
+    blocks.forEach(node => {
+      const tag = node.tagName.toLowerCase();
+      const txt = normalizePersianText(node.textContent.replace(/\s+/g, ' '));
+      if (!txt || txt.length < 2) return;
+      lines.push(/^h[1-3]$/.test(tag) ? `# ${txt}` : txt);
+    });
+    if (lines.length > 0) {
+      const t = titleEl ? titleEl.textContent.replace(/\s+/g, ' ').trim() : '';
+      chapters.push({ title: (t || `بخش ${chapters.length + 1}`).slice(0, 70), lines });
+    }
+  }
+  return chapters;
+}
+
+async function handleEpub(file) {
+  setStatus('در حال خواندن ساختار EPUB در مرورگر...');
+  try {
+    epubChaptersData = await extractEpubClientSide(file);
+    if (epubChaptersData.length === 0) throw new Error('متن قابل خواندنی در فایل EPUB یافت نشد (ممکن است DRM داشته باشد).');
+    document.getElementById('totalChaptersBadge').textContent = `${epubChaptersData.length} فصل`;
+    const startSel = document.getElementById('startChapterSelect');
+    const endSel = document.getElementById('endChapterSelect');
+    for (const sel of [startSel, endSel]) {
+      while (sel.firstChild) sel.removeChild(sel.firstChild);
+      epubChaptersData.forEach((ch, idx) => {
+        const o = document.createElement('option');
+        o.value = String(idx); o.textContent = `${faDigits(idx + 1)}. ${ch.title}`;
+        sel.appendChild(o);
+      });
+    }
+    startSel.value = '0';
+    endSel.value = String(epubChaptersData.length - 1);
+    document.getElementById('epubControls').classList.remove('hidden');
+    loadSelectedEpubChapters();
+  } catch (e) {
+    showPdfError('خطا در خواندن فایل EPUB', e.message || 'نامشخص');
+  }
+}
+
+function loadSelectedEpubChapters() {
+  if (!epubChaptersData.length) return;
+  stopAudio();
+  const a = parseInt(document.getElementById('startChapterSelect').value) || 0;
+  const b = parseInt(document.getElementById('endChapterSelect').value) || 0;
+  const from = Math.max(0, Math.min(a, b)), to = Math.min(epubChaptersData.length - 1, Math.max(a, b));
+  const lines = [];
+  for (let i = from; i <= to; i++) {
+    const ch = epubChaptersData[i];
+    if (!ch.lines[0] || !ch.lines[0].startsWith('#')) lines.push(`# ${ch.title}`);
+    lines.push(...ch.lines);
+  }
+  loadBookText(lines.join('\n'), `فصل‌های ${faDigits(from + 1)} تا ${faDigits(to + 1)} بارگذاری شد`);
+}
+
+// ---------- DOCX (client-side, ported from AME studio) ----------
+async function handleDocx(file) {
+  setStatus('در حال خواندن فایل Word در مرورگر...');
+  try {
+    await waitForJSZip();
+    const zip = await JSZip.loadAsync(await file.arrayBuffer());
+    const docEntry = zip.file('word/document.xml');
+    if (!docEntry) throw new Error('فایل word/document.xml یافت نشد؛ فایل Word معتبر نیست.');
+    const xmlDoc = new DOMParser().parseFromString(await docEntry.async('text'), 'application/xml');
+    const lines = [];
+    const paragraphs = xmlDoc.getElementsByTagNameNS('*', 'p');
+    for (let i = 0; i < paragraphs.length; i++) {
+      const p = paragraphs[i];
+      const tNodes = p.getElementsByTagNameNS('*', 't');
+      let t = '';
+      for (let j = 0; j < tNodes.length; j++) t += tNodes[j].textContent || '';
+      t = normalizePersianText(t.replace(/\s+/g, ' '));
+      if (!t) continue;
+      const pStyle = p.getElementsByTagNameNS('*', 'pStyle')[0];
+      const styleVal = pStyle ? (pStyle.getAttribute('w:val') || pStyle.getAttribute('val') || '') : '';
+      const heading = (/^(heading|title)/i.test(styleVal) || /^(فصل|بخش|گفتار)\s+/.test(t)) && t.length <= 120;
+      lines.push(heading ? `# ${t}` : t);
+    }
+    if (!lines.length) throw new Error('متنی در فایل Word یافت نشد.');
+    loadBookText(lines.join('\n'), 'فایل Word بارگذاری شد');
+  } catch (e) {
+    showPdfError('خطا در خواندن فایل Word', e.message || 'نامشخص');
+  }
+}
+
+// ============================================================
+//  RTL HELPERS
+// ============================================================
+function reverseVisualLine(line) {
+  const rev = line.split('').reverse().join('');
+  return rev
+    .replace(/[A-Za-z0-9\u06F0-\u06F9.,:;/-]+/g, m => m.split('').reverse().join(''))
+    .replace(/[()«»]/g, c => ({'(':')',')':'(','«':'»','»':'«'}[c] || c));
+}
+function pageLooksReversed(lines) {
+  const revWords = ['تسا','دوب','دنک','دش','هب','زا','رد','ار','نیا','هک','یم','اب','یو','تفگ','درک','تشاد'];
+  const fwdWords = ['است','بود','کند','شد','به','از','در','را','این','که','می','با','او','گفت','کرد','داشت'];
+  let r = 0, f = 0;
+  for (const l of lines) for (const w of l.split(/\s+/)) {
+    const c = w.replace(/[،.؟!«»:؛()]/g, '');
+    if (revWords.includes(c)) r++;
+    if (fwdWords.includes(c)) f++;
+  }
+  return r >= 3 && r > f * 1.5;
+}
+function normalizePersianText(text) {
+  return text
+    .replace(/ي/g, 'ی').replace(/ك/g, 'ک')
+    .replace(/ۀ/g, 'ه').replace(/ة/g, 'ه')
+    .replace(/\u200c{2,}/g, '\u200c')
+    .replace(/[ \t]+/g, ' ').trim();
+}
+function isPageNumberOrNoise(text, y, pageHeight, repeatedEdges) {
+  const clean = text.trim();
+  if (!clean) return true;
+  if (/^[-–—\s()[\]صفحه]*[\d\u06F0-\u06F9]+[-–—\s()[\]]*$/.test(clean)) return true;
+  const edgeKey = clean.replace(/[\d\u06F0-\u06F9]+/g, '#');
+  const atEdge = y > pageHeight * 0.9 || y < pageHeight * 0.08;
+  return atEdge && repeatedEdges.has(edgeKey);
+}
+
+// ============================================================
+//  OCR (Tesseract.js, Persian, fully client-side, lazy-loaded)
+// ============================================================
+let ocrWorker = null;
+async function getOcrWorker(onStatus) {
+  if (ocrWorker) return ocrWorker;
+  onStatus && onStatus('در حال بارگذاری موتور OCR فارسی (فقط بار اول)…');
+  await loadScriptOnce('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js', 'Tesseract');
+  ocrWorker = await Tesseract.createWorker('fas');
+  return ocrWorker;
+}
+async function ocrPdfPage(page, onStatus) {
+  const viewport = page.getViewport({ scale: 2.0 });
+  const canvas = document.createElement('canvas');
+  canvas.width = viewport.width; canvas.height = viewport.height;
+  await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+  const worker = await getOcrWorker(onStatus);
+  const { data } = await worker.recognize(canvas);
+  canvas.width = canvas.height = 0;
+  return (data && data.text) ? data.text : '';
+}
+
+// ============================================================
+//  PDF EXTRACTION (progress + cancel + header/footer strip + heading detection + OCR)
+// ============================================================
+function cancelExtraction() { extractCancelled = true; }
+
+async function extractTextFromPDF(forceOCR = false) {
+  if (!pdfDoc) return;
+  if (!window._pdfJsReady) { showPdfJsError(); return; }
+  stopAudio();
+  hidePdfError();
+
+  const start = Math.max(1, parseInt(document.getElementById('startPage').value) || 1);
+  const end   = Math.min(pdfDoc.numPages, parseInt(document.getElementById('endPage').value) || pdfDoc.numPages);
+  if (start > end) { showPdfError('بازه‌ی صفحات نادرست', '«از صفحه» باید کوچک‌تر یا مساوی «تا صفحه» باشد.'); return; }
+  const shouldNormalize   = document.getElementById('autoNormalize').checked;
+  const shouldFixReversed = document.getElementById('fixReversedRTL').checked;
+  const shouldStripHF     = document.getElementById('stripHeadersFooters').checked;
+  const shouldDetectHead  = document.getElementById('detectHeadings').checked;
+  const shouldAutoOCR     = forceOCR || document.getElementById('autoOCRScanned').checked;
+
+  extractCancelled = false;
+  for (const id of ['extractBtn', 'ocrBtn']) { const b = document.getElementById(id); b.disabled = true; b.classList.add('opacity-50'); }
+  document.getElementById('extractProgressWrap').classList.remove('hidden');
+  const label = document.getElementById('extractProgressLabel');
+  const setLabel = t => { label.textContent = '⏳ ' + t; };
+
+  const pages = [];       // [{ pageHeight, lines:[{text,y,fontSize,isOcr}] }]
+  const edgeFreq = new Map();
+  let emptyPages = 0, ocrPages = 0;
+  const totalPages = end - start + 1;
+
+  try {
+    for (let p = start; p <= end; p++) {
+      if (extractCancelled) break;
+      document.getElementById('extractProgressBar').style.width = Math.round(((p - start) / totalPages) * 100) + '%';
+      setLabel(`صفحه ${faDigits(p)} از ${faDigits(end)}`);
+      await new Promise(r => setTimeout(r, 0));
+
+      let page, content;
+      try {
+        page = await pdfDoc.getPage(p);
+        content = await page.getTextContent();
+      } catch (pageErr) { emptyPages++; continue; }
+      const pageHeight = page.getViewport({ scale: 1 }).height;
+
+      const items = content.items
+        .filter(it => it.str && it.str.trim() !== '' && it.transform)
+        .map(it => ({ str: it.str, x: it.transform[4], y: it.transform[5], w: it.width || 0,
+                      fontSize: Math.hypot(it.transform[2], it.transform[3]) || 12 }));
+
+      if (forceOCR || (items.length < 3 && shouldAutoOCR)) {
+        try {
+          setLabel(`OCR فارسی صفحه ${faDigits(p)} از ${faDigits(end)} (کند است)…`);
+          const txt = await ocrPdfPage(page, setLabel);
+          const lines = txt.split(/\r?\n/).map(l => shouldNormalize ? normalizePersianText(l) : l.trim()).filter(Boolean)
+            .map(t => ({ text: t, y: pageHeight * 0.5, fontSize: 12, isOcr: true }));
+          if (lines.length) { ocrPages++; pages.push({ pageHeight, lines }); } else emptyPages++;
+        } catch (ocrErr) {
+          console.error(ocrErr);
+          emptyPages++;
+          setStatus('OCR ناموفق بود: ' + (ocrErr.message || ocrErr), true);
+        }
+        continue;
+      }
+      if (items.length === 0) { emptyPages++; continue; }
+
+      items.sort((a, b) => b.y - a.y);
+      const rows = [];
+      for (const it of items) {
+        const row = rows.find(r => Math.abs(r.y - it.y) <= 4);
+        if (row) row.items.push(it); else rows.push({ y: it.y, items: [it] });
+      }
+      rows.sort((a, b) => b.y - a.y);
+      const lineObjs = rows.map(row => {
+        row.items.sort((a, b) => b.x - a.x);
+        let out = '', prev = null, maxFont = 0;
+        for (const it of row.items) {
+          if (it.fontSize > maxFont) maxFont = it.fontSize;
+          if (prev) { const gap = prev.x - (it.x + it.w); out += gap > 1.5 ? ' ' : ''; }
+          out += it.str; prev = it;
+        }
+        return { text: out, y: row.y, fontSize: maxFont, isOcr: false };
+      });
+
+      const reversed = shouldFixReversed && pageLooksReversed(lineObjs.map(l => l.text));
+      for (const lo of lineObjs) {
+        const s = reversed ? reverseVisualLine(lo.text) : lo.text;
+        lo.text = shouldNormalize ? normalizePersianText(s) : s.trim();
+        if (lo.y > pageHeight * 0.9 || lo.y < pageHeight * 0.08) {
+          const k = lo.text.replace(/[\d\u06F0-\u06F9]+/g, '#');
+          edgeFreq.set(k, (edgeFreq.get(k) || 0) + 1);
+        }
+      }
+      pages.push({ pageHeight, lines: lineObjs });
+    }
+  } catch (err) {
+    showPdfError('خطا در حین استخراج', err ? err.message : 'نامشخص');
+  }
+
+  document.getElementById('extractProgressWrap').classList.add('hidden');
+  document.getElementById('extractProgressBar').style.width = '0%';
+  for (const id of ['extractBtn', 'ocrBtn']) { const b = document.getElementById(id); b.disabled = false; b.classList.remove('opacity-50'); }
+  if (extractCancelled) { setStatus('استخراج لغو شد', true); return; }
+
+  // repeated header/footer lines (appear on 3+ pages, or 2+ in short ranges)
+  const minRepeat = totalPages >= 6 ? 3 : 2;
+  const repeatedEdges = new Set([...edgeFreq].filter(([k, c]) => c >= minRepeat && k.length < 80).map(([k]) => k));
+
+  const sizes = [];
+  for (const pg of pages) for (const l of pg.lines) if (!l.isOcr && l.text.length > 15) sizes.push(l.fontSize);
+  sizes.sort((a, b) => a - b);
+  const medianFont = sizes.length ? sizes[Math.floor(sizes.length / 2)] : 12;
+
+  const out = [];
+  let para = [];
+  const flush = () => { if (para.length) { out.push(para.join(' ')); para = []; } };
+  for (const pg of pages) {
+    for (const l of pg.lines) {
+      if (!l.text) continue;
+      if (shouldStripHF && !l.isOcr && isPageNumberOrNoise(l.text, l.y, pg.pageHeight, repeatedEdges)) continue;
+      const looksLikeHeading = shouldDetectHead && l.text.length >= 3 && l.text.length <= 90 && !/[.،؛]$/.test(l.text) &&
+        ((!l.isOcr && l.fontSize >= medianFont * 1.25) || /^(فصل|بخش|گفتار|باب|مقدمه|پیشگفتار|پیش‌گفتار|دیباچه)(\s|$)/.test(l.text));
+      if (looksLikeHeading) { flush(); out.push(`# ${l.text}`); }
+      else para.push(l.text);
+    }
+    if (pages.length > 1 && para.length && /[.!?؟]$/.test(para[para.length - 1])) flush();  // paragraph break at sentence-ending page end
+  }
+  flush();
+  const fullText = out.join('\n').trim();
+
+  if (!fullText) {
+    document.getElementById('scannedWarning').classList.remove('hidden');
+    setStatus('متنی یافت نشد (احتمال PDF تصویری) — OCR را امتحان کنید', true);
+    return;
+  }
+  if (emptyPages > totalPages * 0.4) document.getElementById('scannedWarning').classList.remove('hidden');
+  loadBookText(fullText, ocrPages ? `متن استخراج شد (${faDigits(ocrPages)} صفحه با OCR)` : 'متن استخراج شد');
+}
+
+// ============================================================
+//  TEXT PROCESSING (headings with "#", sentence split, long-sentence split)
+// ============================================================
+function processText(rawText, keepPosition = false) {
+  const savedIndex = keepPosition ? currentIndex : 0;
+  document.getElementById('editorView').value = rawText;
+  editorDirty = false;
+  updateEditorDirtyUI();
+
+  const S = [], H = [];
+  for (const raw of rawText.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line) continue;
+    if (/^#+\s/.test(line) || /^#+[^#\s]/.test(line) && line.length <= 120 && /^#+/.test(line)) {
+      const t = line.replace(/^#+\s*/, '').trim();
+      if (t) { S.push(t); H.push(true); }
+      continue;
+    }
+    // protect decimals like 3.5 (→ ٣٫٥ style separator) so they don't split sentences
+    const cleaned = line.replace(/\s+/g, ' ').replace(/(\d)\.(\d)/g, '$1٫$2');
+    const parts = cleaned.match(/[^.!?؟؛…]+[.!?؟؛…]*/g) || [];
+    for (const p of parts) {
+      const s = p.trim();
+      if (s.length < 2 && !/[\p{L}\d]/u.test(s)) continue;
+      if (!/[\p{L}\d]/u.test(s)) continue;
+      for (const piece of (s.length > 280 ? splitForSpeech(s, 240) : [s])) { S.push(piece); H.push(false); }
+    }
+  }
+  sentences = S; isHeading = H;
+  headingIdx = []; wordPrefix = [0];
+  for (let i = 0; i < S.length; i++) {
+    if (H[i]) headingIdx.push(i);
+    wordPrefix.push(wordPrefix[i] + S[i].split(/\s+/).length);
+  }
+  neuralCacheClear();
+  currentIndex = (keepPosition && savedIndex < sentences.length) ? savedIndex : 0;
+  renderReaderChunked();
+  updateStats();
+}
+
+function chapterStartFor(idx) {     // index of nearest heading <= idx, or -1
+  let lo = 0, hi = headingIdx.length - 1, ans = -1;
+  while (lo <= hi) { const m = (lo + hi) >> 1; if (headingIdx[m] <= idx) { ans = headingIdx[m]; lo = m + 1; } else hi = m - 1; }
+  return ans;
+}
+function chapterEndFor(idx) {       // last index of the chapter containing idx
+  for (const h of headingIdx) if (h > idx) return h - 1;
+  return sentences.length - 1;
+}
+
+// ============================================================
+//  EDITOR EVENTS (debounce + dirty tracking)
+// ============================================================
+function setupEditorEvents() {
+  const textarea = document.getElementById('editorView');
+  textarea.addEventListener('input', () => {
+    editorDirty = true;
+    updateEditorDirtyUI();
+    clearTimeout(editorDebounceTimer);
+    editorDebounceTimer = setTimeout(applyEditorChanges, 800);
+  });
+}
+function updateEditorDirtyUI() {
+  document.getElementById('editorDirtyBadge').classList.toggle('hidden', !editorDirty);
+  document.getElementById('applyEditorBtn').style.display = editorDirty ? 'inline-block' : 'none';
+}
+function applyEditorChanges() {
+  clearTimeout(editorDebounceTimer);
+  const wasPlaying = playState === 'playing';
+  if (wasPlaying) pauseAudio();
+  processText(document.getElementById('editorView').value, true);
+  if (wasPlaying) setTimeout(isPlayingStart, 50);
+}
+function syncFromEditor() { if (editorDirty) applyEditorChanges(); }
+
+// ============================================================
+//  RENDER (DocumentFragment + textContent — no innerHTML, no XSS)
+// ============================================================
+let renderGen = 0;
+function renderReaderChunked() {
+  const container = document.getElementById('readerView');
+  const gen = ++renderGen;
+  while (container.firstChild) container.removeChild(container.firstChild);
+  if (sentences.length === 0) {
+    container.appendChild(el('p', 'text-slate-400 text-sm text-center mt-20', 'متنی برای نمایش وجود ندارد.'));
+    return;
+  }
+  const hlSet = new Set(highlights.map(h => h.index));
+  const CHUNK = 300;
+  let idx = 0;
+  function insertChunk() {
+    if (gen !== renderGen) return;          // a newer render started
+    const frag = document.createDocumentFragment();
+    const end = Math.min(idx + CHUNK, sentences.length);
+    for (let i = idx; i < end; i++) {
+      const node = document.createElement(isHeading[i] ? 'div' : 'span');
+      node.id = `sent-${i}`;
+      node.dataset.i = i;
+      node.className = 'sentence-item' + (isHeading[i] ? ' chapter-heading-item' : '') +
+        (i === currentIndex ? ' sentence-active' : '') + (hlSet.has(i) ? ' sentence-highlighted' : '');
+      node.textContent = isHeading[i] ? '📑 ' + sentences[i] : sentences[i];
+      frag.appendChild(node);
+      if (!isHeading[i]) frag.appendChild(document.createTextNode(' '));
+    }
+    container.appendChild(frag);
+    idx = end;
+    if (idx < sentences.length) requestAnimationFrame(insertChunk);
+    else scrollToActive();
+  }
+  requestAnimationFrame(insertChunk);
+}
+// one delegated listener instead of one per sentence (lighter on big books)
+document.getElementById('readerView').addEventListener('click', e => {
+  const t = e.target.closest('.sentence-item');
+  if (t && t.dataset.i !== undefined) jumpToSentence(parseInt(t.dataset.i));
+});
+
+function updateStats() {
+  const total = sentences.length;
+  document.getElementById('sentenceCounter').textContent = `جمله ${faDigits(total > 0 ? currentIndex + 1 : 0)} از ${faDigits(total)}`;
+  const pct = total > 0 ? ((currentIndex + 1) / total) * 100 : 0;
+  document.getElementById('progressBar').style.width = `${pct}%`;
+  const remainingWords = total ? wordPrefix[total] - wordPrefix[Math.min(currentIndex, total)] : 0;
+  const mins = Math.max(1, Math.round(remainingWords / 130));
+  document.getElementById('timeEstimate').textContent = total ? `زمان باقی: ~${faDigits(mins)} دقیقه` : 'زمان باقی‌مانده: —';
+  const ch = chapterStartFor(currentIndex);
+  document.getElementById('chapterLabel').textContent = ch >= 0 ? '📑 ' + sentences[ch] : '';
+
+  document.querySelectorAll('.sentence-active').forEach(e => e.classList.remove('sentence-active'));
+  const activeEl = document.getElementById(`sent-${currentIndex}`);
+  if (activeEl) { activeEl.classList.add('sentence-active'); scrollToActive(); }
+  updateMediaSession();
+}
+function scrollToActive() {
+  const e = document.getElementById(`sent-${currentIndex}`);
+  const reader = document.getElementById('readerView');
+  if (e && !reader.classList.contains('hidden')) e.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+// ---------- Media Session (lock-screen / headset controls) ----------
+let mediaHandlersSet = false;
+function updateMediaSession() {
+  if (!('mediaSession' in navigator)) return;
+  try {
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: sentences[currentIndex] ? sentences[currentIndex].slice(0, 70) : currentBookName,
+      artist: 'آواکتاب · ' + ENGINE_UI[engine][2],
+      album: currentBookName,
+    });
+    navigator.mediaSession.playbackState = playState === 'playing' ? 'playing' : (playState === 'paused' ? 'paused' : 'none');
+    if (!mediaHandlersSet) {
+      mediaHandlersSet = true;
+      navigator.mediaSession.setActionHandler('play', () => { if (playState !== 'playing') togglePlay(); });
+      navigator.mediaSession.setActionHandler('pause', () => { if (playState === 'playing') pauseAudio(); });
+      navigator.mediaSession.setActionHandler('stop', () => stopAudio());
+      navigator.mediaSession.setActionHandler('previoustrack', () => prevSentence());
+      navigator.mediaSession.setActionHandler('nexttrack', () => nextSentence());
+    }
+  } catch (_) {}
+}
+
+// ============================================================
+//  PLAY CONTROLS
+// ============================================================
+function isPlayingStart() {
+  if (!sentences.length) return;
+  playState = 'playing';
+  updatePlayButton();
+  speakCurrentSentence();
+}
+function togglePlay() {
+  if (sentences.length === 0) return;
+  if (playState === 'playing') pauseAudio();
+  else if (playState === 'paused') resumeAudio();
+  else isPlayingStart();
+}
+function updatePlayButton() {
+  const playing = playState === 'playing';
+  document.getElementById('playIcon').textContent = playing ? '⏸' : '▶';
+  document.getElementById('playLabel').textContent = playing ? 'مکث' : (playState === 'paused' ? 'ادامه' : 'پخش');
+  setAmbientDucking(playing);
+  if ('mediaSession' in navigator) { try { navigator.mediaSession.playbackState = playing ? 'playing' : (playState === 'paused' ? 'paused' : 'none'); } catch (_) {} }
+}
+
+// PAUSE — keeps token & audio position
+function pauseAudio() {
+  if (playState !== 'playing') return;
+  playState = 'paused';
+  updatePlayButton();
+  clearInterval(keepAliveTimer);
+  if (engine === 'browser' || (!cloudAudio && 'speechSynthesis' in window && speechSynthesis.speaking)) {
+    if ('speechSynthesis' in window) speechSynthesis.pause();
+  }
+  if (cloudAudio) cloudAudio.pause();
+  saveBookmark(true);
+  setStatus('مکث');
+}
+
+// RESUME — continues from paused position
+function resumeAudio() {
+  if (playState !== 'paused') return;
+  playState = 'playing';
+  updatePlayButton();
+  if ('speechSynthesis' in window && speechSynthesis.paused && speechSynthesis.speaking) {
+    speechSynthesis.resume();
+    setStatus('ادامه پخش...');
+  } else if (cloudAudio && cloudAudio.paused && cloudAudio.currentTime > 0 && !cloudAudio.ended) {
+    cloudAudio.play().catch(() => speakCurrentSentence());
+    setStatus('ادامه پخش...');
+  } else {
+    speakCurrentSentence();
+  }
+}
+
+function haltAudioOutput() {
+  clearInterval(keepAliveTimer);
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+  if (cloudAudio) { cloudAudio.pause(); cloudAudio = null; }
+}
+
+// STOP — full stop, increment token to cancel any pending callbacks
+function stopAudio() {
+  playToken++;
+  const wasActive = playState !== 'idle';
+  playState = 'idle';
+  updatePlayButton();
+  haltAudioOutput();
+  if (wasActive) saveBookmark(true);
+  setStatus('آماده پخش');
+}
+
+function jumpToSentence(idx) {
+  if (idx < 0 || idx >= sentences.length) return;
+  playToken++;
+  haltAudioOutput();
+  currentIndex = idx;
+  updateStats();
+  playState = 'playing';
+  updatePlayButton();
+  speakCurrentSentence();
+}
+function nextSentence() { if (currentIndex < sentences.length - 1) jumpToSentence(currentIndex + 1); }
+function prevSentence() { if (currentIndex > 0) jumpToSentence(currentIndex - 1); }
+function nextChapter() { const h = headingIdx.find(i => i > currentIndex); if (h !== undefined) jumpToSentence(h); }
+function prevChapter() {
+  const cur = chapterStartFor(currentIndex);
+  const target = (cur >= 0 && currentIndex - cur > 1) ? cur : chapterStartFor(cur - 1);
+  jumpToSentence(target >= 0 ? target : 0);
+}
+
+// Central "sentence finished" handler: sleep timer, chapter pauses, advance.
+function onSentenceFinished(myToken) {
+  if (myToken !== playToken || playState !== 'playing') return;
+  const wasHeading = isHeading[currentIndex];
+  currentIndex++;
+  if (currentIndex >= sentences.length) {
+    currentIndex = sentences.length - 1;
+    stopAudio(); setStatus('پایان متن ✓'); return;
+  }
+  if (sleepMode === 'end_of_sentence' || (sleepMode === 'end_of_chapter' && isHeading[currentIndex])) {
+    sleepHalt(sleepMode === 'end_of_sentence' ? 'در پایان جمله متوقف شد (تایمر خواب)' : 'در پایان فصل متوقف شد (تایمر خواب)');
+    return;
+  }
+  const delay = wasHeading ? 700 : (isHeading[currentIndex] ? 500 : 0);   // dramatic pause around chapter titles
+  if (delay) setTimeout(() => { if (myToken === playToken && playState === 'playing') speakCurrentSentence(); }, delay);
+  else speakCurrentSentence();
+}
+
+// ============================================================
+//  SPEAK CURRENT
+// ============================================================
+function speakCurrentSentence() {
+  if (playState !== 'playing' || currentIndex >= sentences.length) { stopAudio(); return; }
+  speakSeq++;
+  updateStats();
+  const text = speechText(currentIndex);
+  if (engine === 'browser') speakWithBrowserTTS(text);
+  else if (engine === 'local' || engine === 'piper' || engine === 'server') speakNeural();
+  else speakCloudChunks(text);
+}
+
+// text actually sent to the TTS engine (pronunciation rules + number normalisation)
+function speechText(idx) {
+  let t = applyPronunciationRules(sentences[idx] || '');
+  if (document.getElementById('normNumbers').checked) t = normalizeNumbersFa(t);
+  return t;
+}
+
+// ============================================================
+//  BROWSER TTS
+// ============================================================
+function splitForSpeech(text, maxLen) {
+  const out = []; let rest = text.trim();
+  while (rest.length > maxLen) {
+    let cut = Math.max(rest.lastIndexOf('،', maxLen), rest.lastIndexOf(',', maxLen), rest.lastIndexOf(' ', maxLen));
+    if (cut <= 20) cut = maxLen;
+    out.push(rest.slice(0, cut + 1).trim());
+    rest = rest.slice(cut + 1).trim();
+  }
+  if (rest) out.push(rest);
+  return out;
+}
+
+function speakWithBrowserTTS(text) {
+  if (!('speechSynthesis' in window)) { setStatus('مرورگر از صدای آفلاین پشتیبانی نمی‌کند', true); return; }
+  speechSynthesis.cancel();
+  clearInterval(keepAliveTimer);
+  const myToken = playToken;
+  const parts = splitForSpeech(text, 180);
+  let partIdx = 0;
+  const rate  = parseFloat(document.getElementById('rateRange').value) || 1.0;
+  const pitch = parseFloat(document.getElementById('pitchRange').value) || 1.0;
+  const chosen = speechSynthesis.getVoices().find(v => v.name === document.getElementById('voiceSelect').value);
+  setStatus('در حال خواندن (صدای آفلاین مرورگر)...');
+
+  // Chrome stops long utterances after ~15s: nudge it periodically
+  keepAliveTimer = setInterval(() => {
+    if (myToken === playToken && speechSynthesis.speaking && !speechSynthesis.paused) { speechSynthesis.pause(); speechSynthesis.resume(); }
+  }, 10000);
+
+  function advance() {
+    if (myToken !== playToken || playState !== 'playing') return;
+    partIdx++;
+    if (partIdx < parts.length) { speakPart(); return; }
+    clearInterval(keepAliveTimer);
+    onSentenceFinished(myToken);
+  }
+  function speakPart() {
+    const u = new SpeechSynthesisUtterance(parts[partIdx]);
+    u.lang = 'fa-IR'; u.rate = rate; u.pitch = pitch;
+    if (chosen) u.voice = chosen;
+    u.onend = advance;
+    u.onerror = e => {
+      if (e.error === 'interrupted' || e.error === 'canceled') return;
+      setStatus('خطا در صدای مرورگر — رفتن به جمله بعدی', true);
+      advance();
+    };
+    speechSynthesis.speak(u);
+  }
+  speakPart();
+}
+
+// ============================================================
+//  CLOUD TTS (Google Translate — unofficial)
+// ============================================================
+function speakCloudChunks(sentence) {
+  const chunks = splitForSpeech(sentence, 160);
+  let chunkIdx = 0;
+  const myToken = playToken, mySeq = speakSeq;
+  const speed = parseFloat(document.getElementById('cloudSpeed').value) || 1.0;
+  const fallback = msg => {
+    if (myToken !== playToken || mySeq !== speakSeq) return;
+    setStatus(msg, true);
+    switchEngineQuiet('browser');
+    speakWithBrowserTTS(sentence);
+  };
+  function playNextChunk() {
+    if (playState !== 'playing' || myToken !== playToken || mySeq !== speakSeq) return;
+    if (chunkIdx >= chunks.length) { onSentenceFinished(myToken); return; }
+    setStatus('در حال خواندن (راوی آنلاین)...');
+    const url = `https://translate.googleapis.com/translate_tts?ie=UTF-8&client=tw-ob&tl=fa&q=${encodeURIComponent(chunks[chunkIdx])}`;
+    if (cloudAudio) cloudAudio.pause();
+    cloudAudio = new Audio(url);
+    cloudAudio.playbackRate = speed;
+    cloudAudio.onended = () => { if (myToken !== playToken || mySeq !== speakSeq) return; chunkIdx++; playNextChunk(); };
+    cloudAudio.onerror = () => fallback('سرور آنلاین در دسترس نیست — سوئیچ به صدای مرورگر...');
+    const p = cloudAudio.play();
+    if (p !== undefined) p.catch(err => { if (err && err.name === 'AbortError') return; fallback('پخش آنلاین مسدود شد — سوئیچ به صدای مرورگر...'); });
+  }
+  playNextChunk();
+}
+
+// ============================================================
+//  NEURAL ENGINES (on-device): MMS via transformers.js, Piper via onnxruntime-web
+// ============================================================
+const neuralCache = new Map();   // sentence index -> Promise<{audio: Float32Array, sr}>
+let localReady = false;
+
+function neuralCacheClear() { neuralCache.clear(); }
+
+function floatToWav(f32, sr) {
+  const n = f32.length, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+  const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  w(0,'RIFF'); v.setUint32(4, 36 + n*2, true); w(8,'WAVEfmt '); v.setUint32(16,16,true); v.setUint16(20,1,true);
+  v.setUint16(22,1,true); v.setUint32(24,sr,true); v.setUint32(28,sr*2,true); v.setUint16(32,2,true); v.setUint16(34,16,true);
+  w(36,'data'); v.setUint32(40,n*2,true);
+  for (let i = 0; i < n; i++) { const x = Math.max(-1, Math.min(1, f32[i])); v.setInt16(44 + i*2, x < 0 ? x*0x8000 : x*0x7FFF, true); }
+  return new Blob([buf], { type: 'audio/wav' });
+}
+function concatAudio(parts, sr, gapSec) {
+  const gap = Math.round(sr * gapSec);
+  const len = parts.reduce((s, p) => s + p.length, 0) + gap * Math.max(0, parts.length - 1);
+  const outArr = new Float32Array(len);
+  let o = 0;
+  parts.forEach((p, i) => { outArr.set(p, o); o += p.length + (i < parts.length - 1 ? gap : 0); });
+  return outArr;
+}
+
+// ---------- MMS (transformers.js) ----------
+function onLocalModelChange() {
+  const v = document.getElementById('localModelSelect').value;
+  document.getElementById('localModelCustom').classList.toggle('hidden', v !== 'custom');
+  localReady = false; neuralCacheClear();
+  document.getElementById('localModelState').textContent = 'مدل هنوز بارگذاری نشده است.';
+}
+function localModelId() {
+  const v = document.getElementById('localModelSelect').value;
+  return v === 'custom' ? document.getElementById('localModelCustom').value.trim() : v;
+}
+async function waitFor(fnName, ms = 8000) {
+  for (let t = 0; t < ms && !window[fnName]; t += 200) await new Promise(r => setTimeout(r, 200));
+  return !!window[fnName];
+}
+async function loadLocalModel() {
+  const id = localModelId();
+  if (!id) { setStatus('شناسه‌ی مدل را وارد کنید', true); return false; }
+  if (!(await waitFor('__tts'))) { setStatus('کتابخانه‌ی مدل محلی بارگذاری نشد (برای بار اول اینترنت لازم است).', true); return false; }
+  const btn = document.getElementById('localLoadBtn');
+  const wrap = document.getElementById('localProgWrap');
+  const bar = document.getElementById('localProg'), txt = document.getElementById('localProgText');
+  const st = document.getElementById('localModelState');
+  btn.disabled = true; wrap.classList.remove('hidden'); bar.style.width = '0%';
+  txt.textContent = 'در حال آماده‌سازی…'; st.textContent = '';
+  try {
+    await window.__tts.load(id, document.getElementById('localDevice').value, p => {
+      if (p && p.status === 'progress' && p.total) {
+        const pct = Math.round(p.loaded / p.total * 100);
+        bar.style.width = pct + '%';
+        txt.textContent = `دانلود ${faDigits(pct)}٪ (${(p.loaded/1048576).toFixed(1)} از ${(p.total/1048576).toFixed(1)} مگابایت)`;
+      }
+    });
+    localReady = true; neuralCacheClear();
+    bar.style.width = '100%'; txt.textContent = 'انجام شد ✓';
+    st.textContent = '✅ مدل آماده است و در مرورگر ذخیره شد (دفعه‌ی بعد آفلاین کار می‌کند).';
+    return true;
+  } catch (e) {
+    console.error(e);
+    st.textContent = '❌ بارگذاری مدل ناموفق بود: ' + (e.message || e) + ' — شناسه‌ی مدل، اینترنت یا گزینه‌ی پردازنده را بررسی کنید.';
+    return false;
+  } finally { btn.disabled = false; }
+}
+
+// ---------- Piper (in-browser VITS) ----------
+const PIPER_EN_VOICE = 'en_US-lessac-medium';
+const PIPER_NAMES = { 'fa_IR-amir-medium': 'امیر', 'fa_IR-gyro-medium': 'ژیرو', 'fa_IR-ganji-medium': 'گنجی',
+  'fa_IR-ganji_adabi-medium': 'گنجی ادبی', 'fa_IR-reza_ibrahim-medium': 'رضا ابراهیم', [PIPER_EN_VOICE]: 'انگلیسی (lessac)' };
+
+function piperVoicesNeeded() {
+  const set = new Set([document.getElementById('piperVoiceSelect').value]);
+  const dlg = document.getElementById('piperDialogueVoice').value;
+  if (dlg) set.add(dlg);
+  if (document.getElementById('piperBilingual').checked) set.add(PIPER_EN_VOICE);
+  return [...set];
+}
+function piperReady() { return !!window.__piper && piperVoicesNeeded().every(v => window.__piper.isLoaded(v)); }
+function onPiperVoiceChange() {
+  neuralCacheClear();
+  localStorage.setItem('avaketab_piper_voice', document.getElementById('piperVoiceSelect').value);
+  document.getElementById('piperState').textContent = piperReady() ? '✅ صدا آماده است.' : 'صدای جدید هنوز بارگذاری نشده است (با زدن پخش خودکار دانلود می‌شود).';
+}
+async function refreshPiperCachedList() {
+  if (!(await waitFor('__piper', 4000))) return;
+  const list = await window.__piper.cachedVoices();
+  document.getElementById('piperCachedList').textContent = 'صداهای ذخیره‌شده: ' + (list.length ? list.map(v => PIPER_NAMES[v] || v).join('، ') : 'هیچ');
+}
+async function clearPiperCache() {
+  if (!window.__piper) return;
+  if (!confirm('صداهای Piper ذخیره‌شده در مرورگر پاک شوند؟ (دفعه‌ی بعد دوباره دانلود می‌شوند)')) return;
+  stopAudio();
+  await window.__piper.clearCache();
+  neuralCacheClear();
+  document.getElementById('piperState').textContent = 'حافظه پاک شد.';
+  refreshPiperCachedList();
+}
+async function loadPiperVoices() {
+  if (!(await waitFor('__piper'))) { setStatus('ماژول Piper بارگذاری نشد.', true); return false; }
+  const btn = document.getElementById('piperLoadBtn');
+  const wrap = document.getElementById('piperProgWrap');
+  const bar = document.getElementById('piperProg'), txt = document.getElementById('piperProgText');
+  const st = document.getElementById('piperState');
+  const needed = piperVoicesNeeded();
+  btn.disabled = true; wrap.classList.remove('hidden'); bar.style.width = '0%'; st.textContent = '';
+  try {
+    for (let k = 0; k < needed.length; k++) {
+      const v = needed[k];
+      txt.textContent = `آماده‌سازی ${PIPER_NAMES[v] || v} (${faDigits(k + 1)} از ${faDigits(needed.length)})…`;
+      await window.__piper.load(v, p => {
+        if (p.total) {
+          const pct = Math.round(p.loaded / p.total * 100);
+          bar.style.width = pct + '%';
+          txt.textContent = `${PIPER_NAMES[v] || v}: دانلود ${faDigits(pct)}٪ (${(p.loaded/1048576).toFixed(1)} از ${(p.total/1048576).toFixed(1)} مگابایت)`;
+        }
+      });
+    }
+    bar.style.width = '100%'; txt.textContent = 'انجام شد ✓';
+    st.textContent = '✅ صدا آماده است و در مرورگر ذخیره شد (دفعه‌ی بعد آفلاین کار می‌کند).';
+    refreshPiperCachedList();
+    return true;
+  } catch (e) {
+    console.error(e);
+    st.textContent = '❌ آماده‌سازی صدا ناموفق بود: ' + (e.message || e) + ' — اتصال اینترنت را برای دانلود اول بررسی کنید.';
+    return false;
+  } finally { btn.disabled = false; }
+}
+
+// split a sentence into voice segments: «dialogue» → dialogue voice, Latin runs → English voice
+function piperSegments(text) {
+  const main = document.getElementById('piperVoiceSelect').value;
+  const dlg = document.getElementById('piperDialogueVoice').value;
+  const bilingual = document.getElementById('piperBilingual').checked;
+  let segs = [];
+  if (dlg && dlg !== main && /«[^»]+»/.test(text)) {
+    let last = 0;
+    for (const m of text.matchAll(/«([^»]+)»/g)) {
+      if (m.index > last) segs.push({ text: text.slice(last, m.index), voice: main });
+      segs.push({ text: m[1], voice: dlg });
+      last = m.index + m[0].length;
+    }
+    if (last < text.length) segs.push({ text: text.slice(last), voice: main });
+  } else segs = [{ text, voice: main }];
+  if (bilingual) {
+    const out = [];
+    for (const s of segs) {
+      let last = 0;
+      for (const m of s.text.matchAll(/[A-Za-z][A-Za-z0-9'’\-]*(?:[ ,.]+[A-Za-z0-9][A-Za-z0-9'’\-]*)*/g)) {
+        if (m[0].replace(/[^A-Za-z]/g, '').length < 2) continue;
+        if (m.index > last) out.push({ text: s.text.slice(last, m.index), voice: s.voice });
+        out.push({ text: m[0], voice: PIPER_EN_VOICE });
+        last = m.index + m[0].length;
+      }
+      if (last < s.text.length) out.push({ text: s.text.slice(last), voice: s.voice });
+    }
+    segs = out;
+  }
+  return segs.filter(s => /[\p{L}\d]/u.test(s.text));
+}
+
+async function synthTextNeural(text) {
+  if (engine === 'server') return await srvSynth(text);
+  if (engine === 'piper') {
+    const speed = parseFloat(document.getElementById('piperSpeed').value) || 1.0;
+    const segs = piperSegments(text);
+    if (!segs.length) return { audio: new Float32Array(4410), sr: 22050 };
+    const parts = []; let sr = 22050;
+    for (const s of segs) {
+      const r = await window.__piper.synth(s.voice, s.text.trim(), 1 / speed);
+      parts.push(r.audio); sr = r.sr;
+    }
+    return { audio: parts.length === 1 ? parts[0] : concatAudio(parts, sr, 0.12), sr };
+  }
+  return await window.__tts.synth(text);
+}
+function neuralSynth(idx) {
+  if (!neuralCache.has(idx)) {
+    const pr = synthTextNeural(speechText(idx));
+    pr.catch(() => neuralCache.delete(idx));
+    neuralCache.set(idx, pr);
+  }
+  return neuralCache.get(idx);
+}
+async function ensureNeuralReady() {
+  if (engine === 'server') return await srvEnsureReady();
+  if (engine === 'piper') return piperReady() || await loadPiperVoices();
+  return localReady || await loadLocalModel();
+}
+
+async function speakNeural() {
+  const myToken = playToken, mySeq = speakSeq;
+  const idx = currentIndex;
+  const label = engine === 'server' ? 'موتور سرور' : engine === 'piper' ? 'Piper محلی' : 'مدل MMS محلی';
+  const fallback = (msg, e) => {
+    if (myToken !== playToken || mySeq !== speakSeq) return;
+    if (e) console.error(e);
+    setStatus(msg, true);
+    switchEngineQuiet('browser');
+    speakWithBrowserTTS(speechText(idx));
+  };
+  if (!(engine === 'server' ? SRV.online : engine === 'piper' ? piperReady() : localReady)) {
+    setStatus(`در حال آماده‌سازی ${label}…`);
+    const ok = await ensureNeuralReady();
+    if (myToken !== playToken || mySeq !== speakSeq) return;
+    if (!ok) { fallback(`${label} در دسترس نیست — سوئیچ به صدای مرورگر`); return; }
+  }
+  try {
+    if (!neuralCache.has(idx)) setStatus(`در حال تولید صدا (${label})…`);
+    const { audio, sr } = await neuralSynth(idx);
+    if (myToken !== playToken || mySeq !== speakSeq || playState === 'idle') return;
+    // prefetch the next two sentences while this one plays; drop old cache entries
+    for (const n of [idx + 1, idx + 2]) if (n < sentences.length) neuralSynth(n).catch(() => {});
+    for (const k of [...neuralCache.keys()]) if (k < idx - 1 || k > idx + 3) neuralCache.delete(k);
+
+    const url = URL.createObjectURL(floatToWav(audio, sr));
+    if (cloudAudio) cloudAudio.pause();
+    const a = cloudAudio = new Audio(url);
+    a.playbackRate = engine === 'local' ? (parseFloat(document.getElementById('localSpeed').value) || 1.0) : 1.0;
+    a.onended = () => { URL.revokeObjectURL(url); if (myToken === playToken && mySeq === speakSeq) onSentenceFinished(myToken); };
+    a.onerror = () => { URL.revokeObjectURL(url); if (myToken === playToken && mySeq === speakSeq) onSentenceFinished(myToken); };
+    setStatus(`در حال خواندن (${label})…`);
+    if (playState === 'playing') await a.play();
+  } catch (e) {
+    if (e && e.name === 'AbortError') return;
+    fallback(`خطا در ${label} — سوئیچ به صدای مرورگر`, e);
+  }
+}
+
+// ============================================================
+//  PERSIAN NUMBER / DATE / TIME / PERCENT NORMALISER (client-side port of AME's server feature)
+// ============================================================
+const FA_ONES = ['صفر','یک','دو','سه','چهار','پنج','شش','هفت','هشت','نه'];
+const FA_TEENS = ['ده','یازده','دوازده','سیزده','چهارده','پانزده','شانزده','هفده','هجده','نوزده'];
+const FA_TENS = ['','','بیست','سی','چهل','پنجاه','شصت','هفتاد','هشتاد','نود'];
+const FA_HUNDS = ['','صد','دویست','سیصد','چهارصد','پانصد','ششصد','هفتصد','هشتصد','نهصد'];
+const FA_SCALES = ['','هزار','میلیون','میلیارد','تریلیون','کوادریلیون'];
+const JALALI_MONTHS = ['فروردین','اردیبهشت','خرداد','تیر','مرداد','شهریور','مهر','آبان','آذر','دی','بهمن','اسفند'];
+const GREG_MONTHS = ['ژانویه','فوریه','مارس','آوریل','مه','ژوئن','ژوئیه','اوت','سپتامبر','اکتبر','نوامبر','دسامبر'];
+
+function under1000Fa(n) {
+  const parts = [], h = Math.floor(n / 100), r = n % 100;
+  if (h) parts.push(FA_HUNDS[h]);
+  if (r >= 10 && r < 20) parts.push(FA_TEENS[r - 10]);
+  else { const t = Math.floor(r / 10), o = r % 10; if (t) parts.push(FA_TENS[t]); if (o) parts.push(FA_ONES[o]); }
+  return parts.join(' و ');
+}
+function intToFa(str) {
+  str = String(str).replace(/^0+(?=\d)/, '');
+  if (/^0+$/.test(str)) return 'صفر';
+  if (str.length > 18) return str.split('').map(d => FA_ONES[+d]).join(' ');
+  const groups = [];
+  for (let i = str.length; i > 0; i -= 3) groups.unshift(+str.slice(Math.max(0, i - 3), i));
+  const words = [];
+  groups.forEach((g, k) => {
+    if (!g) return;
+    const scale = FA_SCALES[groups.length - 1 - k];
+    words.push(g === 1 && scale === 'هزار' ? 'هزار' : (under1000Fa(g) + (scale ? ' ' + scale : '')));
+  });
+  return words.join(' و ');
+}
+function ordinalFa(n) {
+  const w = intToFa(n);
+  if (w.endsWith('سه')) return w.slice(0, -2) + 'سوم';
+  if (w.endsWith('ی')) return w + '\u200cام';
+  return w + 'م';
+}
+function decimalToFa(s) {
+  const [i, f] = s.split('.');
+  if (!f) return intToFa(i);
+  return intToFa(i) + ' ممیز ' + (f.length <= 3 ? intToFa(f.replace(/^0+(?=\d)/, '')) : f.split('').map(d => FA_ONES[+d]).join(' '));
+}
+function normalizeNumbersFa(text) {
+  let t = text
+    .replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
+    .replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
+    .replace(/(\d)[٫](\d)/g, '$1.$2')
+    .replace(/(\d{1,3}(?:[,٬]\d{3})+)(?!\d)/g, m => m.replace(/[,٬]/g, ''));
+  // dates yyyy/mm/dd (Jalali if year < 1700, else Gregorian)
+  t = t.replace(/\b(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})\b/g, (m, y, mo, d) => {
+    mo = +mo; d = +d;
+    if (mo < 1 || mo > 12 || d < 1 || d > 31) return m;
+    const months = +y < 1700 ? JALALI_MONTHS : GREG_MONTHS;
+    return ` ${ordinalFa(d)} ${months[mo - 1]} ${intToFa(y)} `;
+  });
+  // time hh:mm
+  t = t.replace(/\b(\d{1,2}):(\d{2})\b/g, (m, h, mi) => (+h > 24 || +mi > 59) ? m : ` ${intToFa(h)}${+mi ? ' و ' + intToFa(mi) + ' دقیقه' : ''} `);
+  // percent (both sides)
+  t = t.replace(/[%٪]\s*(\d+(?:\.\d+)?)/g, (m, n) => ` ${decimalToFa(n)} درصد `);
+  t = t.replace(/(\d+(?:\.\d+)?)\s*[%٪]/g, (m, n) => ` ${decimalToFa(n)} درصد `);
+  // remaining numbers
+  t = t.replace(/\d+(?:\.\d+)?/g, m => ` ${decimalToFa(m)} `);
+  return t.replace(/[ \t]{2,}/g, ' ').replace(/ ([،,.؛!?؟])/g, '$1').trim();
+}
+
+// ============================================================
+//  PRONUNCIATION DICTIONARY (ported from AME studio; rendered safely)
+// ============================================================
+function applyPronunciationRules(text) {
+  let out = text;
+  for (const rule of pronRules) {
+    if (!rule.from || !rule.to) continue;
+    out = out.split(rule.from).join(rule.to);
+  }
+  return out;
+}
+function savePronRules() {
+  localStorage.setItem('avaketab_pron_rules', JSON.stringify(pronRules));
+  neuralCacheClear();
+  renderPronRules();
+}
+function renderPronRules() {
+  document.getElementById('dictCountBadge').textContent = `${faDigits(pronRules.length)} قانون تلفظ`;
+  const list = document.getElementById('pronRulesList');
+  while (list.firstChild) list.removeChild(list.firstChild);
+  if (!pronRules.length) { list.appendChild(el('div', 'p-4 text-center text-xs text-slate-400', 'هنوز هیچ قانون تلفظی ثبت نشده است.')); return; }
+  pronRules.forEach((r, i) => {
+    const row = el('div', 'flex items-center justify-between px-3 py-2 text-xs');
+    const left = el('div', 'flex items-center gap-2');
+    left.append(el('span', 'font-semibold text-slate-700', r.from), el('span', 'text-slate-400', '←'), el('span', 'font-bold text-indigo-600', r.to));
+    const del = el('button', 'text-rose-500 hover:text-rose-700 px-2', 'حذف');
+    del.onclick = () => { pronRules.splice(i, 1); savePronRules(); };
+    row.append(left, del);
+    list.appendChild(row);
+  });
+}
+function addPronunciationRule() {
+  const f = document.getElementById('dictFromInput').value.trim();
+  const t = document.getElementById('dictToInput').value.trim();
+  if (!f || !t) return;
+  const existing = pronRules.find(r => r.from === f);
+  if (existing) existing.to = t; else pronRules.push({ from: f, to: t });
+  document.getElementById('dictFromInput').value = '';
+  document.getElementById('dictToInput').value = '';
+  savePronRules();
+}
+function addStarterPresets() {
+  const presets = [
+    { from: 'به نظر می رسد', to: 'به نظر می‌رسد' }, { from: 'در مورد', to: 'در موردِ' },
+    { from: 'به عنوان', to: 'به عنوانِ' }, { from: 'ه.ش', to: 'هجری شمسی' }, { from: 'ه.ق', to: 'هجری قمری' },
+    { from: 'ق.م', to: 'قبل از میلاد' }, { from: 'ص.', to: 'صفحه‌ی' },
+  ];
+  for (const p of presets) if (!pronRules.some(r => r.from === p.from)) pronRules.push(p);
+  savePronRules();
+}
+function exportPronDict() {
+  downloadBlob(new Blob([JSON.stringify(pronRules, null, 2)], { type: 'application/json' }), 'avaketab_pronunciation_dict.json');
+}
+async function importPronDict(e) {
+  const file = e.target.files && e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  try {
+    const arr = JSON.parse(await file.text());
+    if (!Array.isArray(arr)) throw new Error();
+    const valid = arr.filter(x => x && typeof x.from === 'string' && typeof x.to === 'string' && x.from && x.to);
+    for (const r of valid) { const ex = pronRules.find(p => p.from === r.from); if (ex) ex.to = r.to; else pronRules.push({ from: r.from, to: r.to }); }
+    savePronRules();
+    setStatus(`${faDigits(valid.length)} قانون تلفظ وارد شد`);
+  } catch (_) { alert('فایل JSON معتبر نیست.'); }
+}
+function openPronunciationModal() { renderPronRules(); document.getElementById('pronunciationModal').classList.remove('hidden'); }
+function switchPronTab(tab) {
+  document.getElementById('pronDictPanel').classList.toggle('hidden', tab !== 'dict');
+  document.getElementById('pronNormPanel').classList.toggle('hidden', tab !== 'norm');
+  document.getElementById('subTabDict').className = tab === 'dict' ? 'py-2 rounded-lg bg-white text-indigo-700 shadow-sm' : 'py-2 rounded-lg text-slate-600';
+  document.getElementById('subTabNorm').className = tab === 'norm' ? 'py-2 rounded-lg bg-white text-indigo-700 shadow-sm' : 'py-2 rounded-lg text-slate-600';
+}
+function testNumberNormalizer() {
+  const src = document.getElementById('normInputTest').value;
+  document.getElementById('normOutputTest').textContent = normalizeNumbersFa(applyPronunciationRules(src));
+}
+
+// ============================================================
+//  HIGHLIGHTS / STUDY NOTES (ported from AME studio; rendered safely)
+// ============================================================
+function hlKey() { return `avaketab_hl_${currentBookName}`; }
+function loadHighlightsForBook() {
+  try { highlights = JSON.parse(localStorage.getItem(hlKey()) || '[]'); } catch { highlights = []; }
+  highlights = highlights.filter(h => h && h.index < sentences.length);
+  updateHighlightBadge();
+  applyHighlightClasses();
+}
+function saveHighlightsForBook() {
+  localStorage.setItem(hlKey(), JSON.stringify(highlights));
+  updateHighlightBadge();
+  applyHighlightClasses();
+}
+function updateHighlightBadge() { document.getElementById('highlightCountTop').textContent = faDigits(highlights.length); }
+function applyHighlightClasses() {
+  document.querySelectorAll('.sentence-highlighted').forEach(e => e.classList.remove('sentence-highlighted'));
+  for (const h of highlights) { const e = document.getElementById(`sent-${h.index}`); if (e) e.classList.add('sentence-highlighted'); }
+}
+function approxTimestamp(idx) {
+  const sec = Math.round((wordPrefix[idx] / 130) * 60);
+  const hh = Math.floor(sec / 3600), mm = Math.floor((sec % 3600) / 60), ss = sec % 60;
+  return (hh ? hh + ':' : '') + String(mm).padStart(2, '0') + ':' + String(ss).padStart(2, '0');
+}
+function highlightCurrentSentence() {
+  if (!sentences[currentIndex]) return;
+  const exists = highlights.findIndex(h => h.index === currentIndex);
+  if (exists >= 0) { highlights.splice(exists, 1); setStatus('هایلایت جمله برداشته شد'); }
+  else {
+    highlights.push({ index: currentIndex, text: sentences[currentIndex], note: '', timestamp: approxTimestamp(currentIndex) });
+    highlights.sort((a, b) => a.index - b.index);
+    setStatus(`⭐ جمله ${faDigits(currentIndex + 1)} هایلایت شد`);
+  }
+  saveHighlightsForBook();
+}
+function openHighlightsModal() {
+  const box = document.getElementById('highlightsListBox');
+  while (box.firstChild) box.removeChild(box.firstChild);
+  if (!highlights.length) {
+    box.appendChild(el('div', 'p-6 text-center text-xs text-slate-400', 'هنوز هیچ جمله‌ای هایلایت نشده است. هنگام گوش دادن کلید H یا دکمه‌ی ⭐ پخش‌کننده را بزنید.'));
+  }
+  highlights.forEach((h, i) => {
+    const card = el('div', 'bg-amber-50 border border-amber-200 rounded-2xl p-3 space-y-2 text-xs');
+    const head = el('div', 'flex items-center justify-between text-[11px] text-amber-800 font-bold');
+    head.appendChild(el('span', '', `جمله ${faDigits(h.index + 1)} · زمان تقریبی ${h.timestamp}`));
+    const btns = el('div', 'flex gap-3');
+    const play = el('button', 'text-indigo-600 underline', 'پخش این جمله');
+    play.onclick = () => { closeModal('highlightsModal'); jumpToSentence(h.index); };
+    const del = el('button', 'text-rose-500', 'حذف');
+    del.onclick = () => { highlights.splice(i, 1); saveHighlightsForBook(); openHighlightsModal(); };
+    btns.append(play, del); head.appendChild(btns);
+    const note = el('input', 'w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px]');
+    note.value = h.note || ''; note.placeholder = 'یادداشت شخصی شما روی این نکته...';
+    note.onchange = () => { h.note = note.value; saveHighlightsForBook(); };
+    card.append(head, el('p', 'text-slate-800 leading-relaxed', h.text), note);
+    box.appendChild(card);
+  });
+  document.getElementById('highlightsModal').classList.remove('hidden');
+}
+function clearAllHighlights() {
+  if (highlights.length && !confirm('همه‌ی هایلایت‌های این کتاب حذف شوند؟')) return;
+  highlights = []; saveHighlightsForBook(); openHighlightsModal();
+}
+function exportHighlightsMarkdown() {
+  if (!highlights.length) return;
+  const lines = [`# جزوه‌ی نکات کلیدی: ${currentBookName}`, `تعداد نکات: ${faDigits(highlights.length)}`, ''];
+  for (const h of highlights) {
+    lines.push(`### جمله ${faDigits(h.index + 1)} (زمان تقریبی ${h.timestamp})`, `> ${h.text}`);
+    if (h.note) lines.push(`- **یادداشت:** ${h.note}`);
+    lines.push('');
+  }
+  downloadBlob(new Blob([lines.join('\n')], { type: 'text/markdown;charset=utf-8' }), `${currentBookName}_جزوه.md`);
+}
+function exportHighlightsTxt() {
+  if (!highlights.length) return;
+  const lines = highlights.map(h => `[جمله ${h.index + 1} - ${h.timestamp}] ${h.text}${h.note ? `\nیادداشت: ${h.note}` : ''}`);
+  downloadBlob(new Blob([lines.join('\n\n')], { type: 'text/plain;charset=utf-8' }), `${currentBookName}_نکات_کلیدی.txt`);
+}
+
+// ============================================================
+//  SLEEP TIMER (ported from AME studio, + "end of chapter")
+// ============================================================
+function setSleepTimer(val) {
+  clearInterval(sleepTimerInterval);
+  sleepTimerInterval = null; sleepEndTime = null; sleepMode = val;
+  const badge = document.getElementById('sleepCountdownBadge');
+  if (val === '0') { badge.classList.add('hidden'); return; }
+  if (val === 'end_of_sentence' || val === 'end_of_chapter') {
+    badge.textContent = val === 'end_of_sentence' ? '⏳ توقف در پایان جمله' : '⏳ توقف در پایان فصل';
+    badge.classList.remove('hidden');
+    return;
+  }
+  sleepEndTime = Date.now() + (parseInt(val) || 15) * 60000;
+  badge.classList.remove('hidden');
+  const tick = () => {
+    const rem = sleepEndTime - Date.now();
+    if (rem <= 0) { sleepHalt('تایمر خواب به پایان رسید'); return; }
+    badge.textContent = `⏳ ${faDigits(String(Math.floor(rem / 60000)).padStart(2, '0'))}:${faDigits(String(Math.floor((rem % 60000) / 1000)).padStart(2, '0'))}`;
+  };
+  tick();
+  sleepTimerInterval = setInterval(tick, 1000);
+}
+function sleepHalt(msg) {
+  clearInterval(sleepTimerInterval);
+  sleepTimerInterval = null; sleepMode = '0';
+  document.getElementById('sleepTimerSelect').value = '0';
+  document.getElementById('sleepCountdownBadge').classList.add('hidden');
+  if (playState === 'playing') pauseAudio();
+  if (playState === 'paused' && !(cloudAudio && cloudAudio.currentTime > 0) && !('speechSynthesis' in window && speechSynthesis.speaking)) {
+    playToken++; playState = 'idle'; updatePlayButton(); updateStats();
+  }
+  setStatus(msg);
+}
+
+// ============================================================
+//  AMBIENT SOUNDSCAPE + AUTO-DUCKING (Web Audio, procedural; ported from AME studio)
+// ============================================================
+let ambientCtx = null, ambientGain = null, ambientSrc = null, ambientPreset = 'none';
+function setAmbientDucking(speaking) {
+  if (!ambientGain || !ambientCtx) return;
+  const base = parseFloat(document.getElementById('ambientLevelRange').value) || 0.35;
+  ambientGain.gain.setTargetAtTime(speaking ? base * 0.08 : base * 0.3, ambientCtx.currentTime, 0.25);
+}
+function stopLiveAmbient() {
+  if (ambientSrc) { try { ambientSrc.stop(); } catch (_) {} ambientSrc = null; }
+  ambientPreset = 'none';
+}
+function updateLiveAmbient() {
+  const preset = document.getElementById('ambientPresetSelect').value;
+  if (preset === 'none') { stopLiveAmbient(); return; }
+  if (!ambientCtx) {
+    ambientCtx = new (window.AudioContext || window.webkitAudioContext)();
+    ambientGain = ambientCtx.createGain();
+    ambientGain.connect(ambientCtx.destination);
+  }
+  if (ambientCtx.state === 'suspended') ambientCtx.resume();
+  if (ambientPreset !== preset || !ambientSrc) {
+    stopLiveAmbient();
+    ambientPreset = preset;
+    const sr = ambientCtx.sampleRate, len = sr * 6;
+    const buf = ambientCtx.createBuffer(1, len, sr), ch = buf.getChannelData(0);
+    if (preset === 'focus_pad') {
+      for (let i = 0; i < len; i++) { const t = i / sr; ch[i] = 0.3 * Math.sin(2*Math.PI*110*t) + 0.2 * Math.sin(2*Math.PI*164.81*t) + 0.12 * Math.sin(2*Math.PI*220*t); }
+    } else if (preset === 'fireplace') {
+      let last = 0;
+      for (let i = 0; i < len; i++) { const w = Math.random() * 2 - 1; last = (last + 0.02 * w) / 1.02; ch[i] = last * 2.5 + (Math.random() > 0.9993 ? Math.random() * 0.6 : 0); }
+    } else {
+      let b0 = 0, b1 = 0, b2 = 0;
+      for (let i = 0; i < len; i++) { const w = Math.random() * 2 - 1; b0 = 0.997*b0 + w*0.029; b1 = 0.985*b1 + w*0.032; b2 = 0.95*b2 + w*0.048; ch[i] = (b0 + b1 + b2) * 0.45; }
+    }
+    // short crossfade at the loop point to avoid clicks
+    const fade = Math.round(sr * 0.05);
+    for (let i = 0; i < fade; i++) { const g = i / fade; ch[i] *= g; ch[len - 1 - i] *= g; }
+    const src = ambientCtx.createBufferSource();
+    src.buffer = buf; src.loop = true; src.connect(ambientGain); src.start();
+    ambientSrc = src;
+  }
+  setAmbientDucking(playState === 'playing');
+}
+
+// ============================================================
+//  AUDIO EXPORT (browser-only: WAV / MP3 + SRT / LRC, optional per-chapter ZIP)
+// ============================================================
+let exportCancelled = false, exportRunning = false;
+let batchMode = null, batchRunning = false, batchStop = false;   // batchMode: { prefix, zipName }
+
+function openExportModal() {
+  const note = document.getElementById('exportEngineNote');
+  const ok = engine === 'piper' || engine === 'local' || engine === 'server';
+  note.textContent = ok
+    ? `موتور فعلی: ${ENGINE_UI[engine][2]} — صدا کاملاً روی دستگاه شما ساخته می‌شود و پخش فعلی متوقف می‌شود. برای متن‌های طولانی چند دقیقه طول می‌کشد؛ صفحه را باز نگه دارید.`
+    : 'ساخت فایل فقط با موتورهای محلی (Piper، MMS یا سرور) ممکن است؛ صدای گوگل و مرورگر قابل ضبط نیستند. با شروع ساخت، موتور به Piper تغییر می‌کند.';
+  document.getElementById('srvExportBox').classList.toggle('hidden', !SRV.online);
+  if (!document.getElementById('exportFrom').value || +document.getElementById('exportTo').value > sentences.length) setExportRange('chapter');
+  updateExportEstimate();
+  document.getElementById('exportModal').classList.remove('hidden');
+}
+function closeExportModal() {
+  if ((exportRunning || batchRunning) && !confirm('ساخت فایل در حال انجام است. لغو شود؟')) return;
+  if (exportRunning || batchRunning) cancelAudioExport();
+  closeModal('exportModal');
+}
+function setExportRange(kind) {
+  let a = 0, b = sentences.length - 1;
+  if (kind === 'chapter') { const s = chapterStartFor(currentIndex); a = s >= 0 ? s : 0; b = chapterEndFor(currentIndex); }
+  else if (kind === 'fromHere') a = currentIndex;
+  document.getElementById('exportFrom').value = a + 1;
+  document.getElementById('exportTo').value = b + 1;
+  updateExportEstimate();
+}
+function updateExportEstimate() {
+  const a = Math.max(1, +document.getElementById('exportFrom').value || 1) - 1;
+  const b = Math.min(sentences.length, +document.getElementById('exportTo').value || sentences.length) - 1;
+  if (b < a) { document.getElementById('exportEstimate').textContent = ''; return; }
+  const words = wordPrefix[b + 1] - wordPrefix[a];
+  const mins = Math.max(1, Math.round(words / 130));
+  const mp3 = document.getElementById('exportFormat').value === 'mp3';
+  const mb = mp3 ? mins * 0.48 : mins * 2.6;
+  document.getElementById('exportEstimate').textContent =
+    `${faDigits(b - a + 1)} جمله، حدود ${faDigits(mins)} دقیقه صدا، حجم تقریبی ${faDigits(mb.toFixed(1))} مگابایت.` +
+    (mins > 90 ? ' ⚠️ بازه‌ی بزرگ: برای پایداری، فصل‌به‌فصل یا گزینه‌ی ZIP را انتخاب کنید.' : '');
+}
+['exportFrom', 'exportTo', 'exportFormat'].forEach(id => document.getElementById(id).addEventListener('input', updateExportEstimate));
+function cancelAudioExport() { exportCancelled = true; batchStop = true; }
+
+function loadChapterRangeForBatch(from, to) {
+  const lines = [];
+  for (let i = from; i <= to; i++) {
+    const ch = epubChaptersData[i];
+    if (!ch.lines[0] || !ch.lines[0].startsWith('#')) lines.push(`# ${ch.title}`);
+    lines.push(...ch.lines);
+  }
+  processText(lines.join('\n'), false);   // no bookmark popup during batch
+  document.getElementById('startChapterSelect').value = String(from);
+  document.getElementById('endChapterSelect').value = String(to);
+}
+
+async function startBatchExport() {
+  if (batchRunning || exportRunning) return;
+  if (!epubChaptersData.length) { alert('ساخت خودکار دسته‌ای فقط برای کتاب EPUB است. اول فایل EPUB را باز کنید.'); return; }
+  const N = epubChaptersData.length;
+  const size = Math.max(1, +document.getElementById('batchSize').value || 5);
+  const key = 'avaketab_batch_' + simpleHash(currentBookName + '|' + N + '|' + (epubChaptersData[0].lines[0] || ''));
+  let start = +(localStorage.getItem(key) || 0);
+  if (start > 0 && start < N) {
+    if (!confirm(`دفعه‌ی قبل تا فصل ${faDigits(start)} ساخته شده بود.\nاز فصل ${faDigits(start + 1)} ادامه بدهم؟\n(انصراف = شروع از اول)`)) start = 0;
+  } else start = 0;
+  if (!NEURAL_ENGINES.includes(engine)) switchEngine('piper');
+  stopAudio();
+
+  const status = document.getElementById('batchStatus'), btn = document.getElementById('batchStartBtn');
+  const safe = s => s.replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 50);
+  const pad = n => String(n).padStart(3, '0');
+  const totalBatches = Math.ceil((N - start) / size);
+  batchRunning = true; batchStop = false;
+  btn.disabled = true; btn.classList.add('opacity-50');
+  document.getElementById('exportChapters').checked = true;
+  let wake = null;
+  try { if (navigator.wakeLock) wake = await navigator.wakeLock.request('screen'); } catch (_) {}
+
+  try {
+    let k = 0;
+    for (let a = start; a < N && !batchStop; a += size, k++) {
+      const b = Math.min(N - 1, a + size - 1);
+      status.textContent = `دسته ${faDigits(k + 1)} از ${faDigits(totalBatches)} — فصل ${faDigits(a + 1)} تا ${faDigits(b + 1)} از ${faDigits(N)}`;
+      loadChapterRangeForBatch(a, b);
+      document.getElementById('exportFrom').value = 1;
+      document.getElementById('exportTo').value = sentences.length;
+      batchMode = { prefix: pad(a + 1), zipName: `${safe(currentBookName)}_فصل_${pad(a + 1)}_تا_${pad(b + 1)}.zip` };
+      const ok = await startAudioExport();
+      batchMode = null;
+      if (!ok) { status.textContent = batchStop ? `⏸ متوقف شد. دفعه‌ی بعد از فصل ${faDigits(a + 1)} ادامه می‌دهد.` : `❌ دسته‌ی فصل ${faDigits(a + 1)} ساخته نشد. دوباره «شروع» را بزنید تا از همین‌جا ادامه دهد.`; return; }
+      localStorage.setItem(key, String(b + 1));
+      await new Promise(r => setTimeout(r, 1500));
+    }
+    if (!batchStop) {
+      localStorage.removeItem(key);
+      status.textContent = `✅ کل کتاب ساخته شد (${faDigits(totalBatches)} فایل ZIP). فایل‌ها در پوشه‌ی Downloads هستند.`;
+      setStatus('ساخت خودکار کل کتاب تمام شد ✓');
+    }
+  } finally {
+    batchMode = null; batchRunning = false;
+    btn.disabled = false; btn.classList.remove('opacity-50');
+    if (wake) wake.release().catch(() => {});
+  }
+}
+
+function fmtSrtTime(s) {
+  const ms = Math.round(s * 1000), h = Math.floor(ms / 3600000), m = Math.floor(ms % 3600000 / 60000), sec = Math.floor(ms % 60000 / 1000);
+  return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(sec).padStart(2,'0')},${String(ms % 1000).padStart(3,'0')}`;
+}
+function fmtLrcTime(s) {
+  const m = Math.floor(s / 60), sec = s - m * 60;
+  return `[${String(m).padStart(2,'0')}:${sec.toFixed(2).padStart(5,'0')}]`;
+}
+function f32ToI16(f32) {
+  const out = new Int16Array(f32.length);
+  for (let i = 0; i < f32.length; i++) { const x = Math.max(-1, Math.min(1, f32[i])); out[i] = x < 0 ? x * 0x8000 : x * 0x7FFF; }
+  return out;
+}
+function wavHeader(dataBytes, sr) {
+  const v = new DataView(new ArrayBuffer(44));
+  const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  w(0,'RIFF'); v.setUint32(4, 36 + dataBytes, true); w(8,'WAVEfmt '); v.setUint32(16,16,true); v.setUint16(20,1,true);
+  v.setUint16(22,1,true); v.setUint32(24,sr,true); v.setUint32(28,sr*2,true); v.setUint16(32,2,true); v.setUint16(34,16,true);
+  w(36,'data'); v.setUint32(40, dataBytes, true);
+  return v.buffer;
+}
+
+// Streaming writer for one output file (keeps Int16/MP3 chunks, never one giant Float32 buffer)
+function createAudioWriter(format, sr) {
+  const chunks = []; let samples = 0, bytes = 0, enc = null;
+  if (format === 'mp3') enc = new lamejs.Mp3Encoder(1, sr, 64);
+  return {
+    get seconds() { return samples / sr; },
+    push(i16) {
+      samples += i16.length;
+      if (enc) {
+        for (let o = 0; o < i16.length; o += 1152 * 20) {
+          const mp3 = enc.encodeBuffer(i16.subarray(o, o + 1152 * 20));
+          if (mp3.length) chunks.push(new Uint8Array(mp3));
+        }
+      } else { chunks.push(i16); bytes += i16.byteLength; }
+    },
+    finish() {
+      if (enc) { const end = enc.flush(); if (end.length) chunks.push(new Uint8Array(end)); return new Blob(chunks, { type: 'audio/mpeg' }); }
+      return new Blob([wavHeader(bytes, sr), ...chunks], { type: 'audio/wav' });
+    }
+  };
+}
+
+async function startAudioExport() {
+  if (exportRunning) return;
+  if (!sentences.length) return;
+  if (!NEURAL_ENGINES.includes(engine)) { switchEngine('piper'); openExportModal(); }
+  stopAudio();
+  const from = Math.max(1, +document.getElementById('exportFrom').value || 1) - 1;
+  const to = Math.min(sentences.length, +document.getElementById('exportTo').value || sentences.length) - 1;
+  if (to < from) { alert('بازه‌ی جمله‌ها نادرست است.'); return; }
+  let format = document.getElementById('exportFormat').value;
+  const gapSec = (+document.getElementById('exportGap').value || 350) / 1000;
+  const withSubs = document.getElementById('exportSubs').checked;
+  const byChapter = document.getElementById('exportChapters').checked;
+
+  const progWrap = document.getElementById('exportProgWrap'), bar = document.getElementById('exportProg'), txt = document.getElementById('exportProgText');
+  const startBtn = document.getElementById('exportStartBtn'), cancelBtn = document.getElementById('exportCancelBtn');
+  exportRunning = true; exportCancelled = false;
+  startBtn.disabled = true; startBtn.classList.add('opacity-50'); cancelBtn.classList.remove('hidden');
+  progWrap.classList.remove('hidden'); bar.style.width = '0%'; txt.textContent = 'آماده‌سازی موتور صوتی…';
+
+  try {
+    if (!(await ensureNeuralReady())) throw new Error('موتور صوتی محلی آماده نشد.');
+    if (format === 'mp3') {
+      try { await loadScriptOnce('https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js', 'lamejs'); }
+      catch (_) { format = 'wav'; setStatus('کتابخانه‌ی MP3 بارگذاری نشد — خروجی WAV ساخته می‌شود', true); }
+    }
+    // groups = output files
+    const groups = [];
+    if (byChapter) {
+      let s = from;
+      for (let i = from + 1; i <= to; i++) if (isHeading[i]) { groups.push([s, i - 1]); s = i; }
+      groups.push([s, to]);
+    } else groups.push([from, to]);
+
+    const safe = s => s.replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 60);
+    const files = [];   // {name, blob}
+    const total = to - from + 1; let done = 0;
+    const t0 = performance.now();
+
+    for (let g = 0; g < groups.length && !exportCancelled; g++) {
+      const [a, b] = groups[g];
+      let writer = null, sr = 0;
+      const srt = [], lrc = []; let n = 0;
+      for (let i = a; i <= b && !exportCancelled; i++) {
+        const { audio, sr: rate } = await synthTextNeural(speechText(i));
+        if (!writer) { sr = rate; writer = createAudioWriter(format, sr); }
+        const startT = writer.seconds;
+        writer.push(f32ToI16(audio));
+        const endT = writer.seconds;
+        if (withSubs) {
+          n++;
+          srt.push(`${n}\n${fmtSrtTime(startT)} --> ${fmtSrtTime(endT)}\n${sentences[i]}\n`);
+          lrc.push(`${fmtLrcTime(startT)}${sentences[i]}`);
+        }
+        const pause = isHeading[i] ? Math.max(0.9, gapSec * 2) : gapSec;
+        writer.push(new Int16Array(Math.round(sr * pause)));
+        done++;
+        const pct = Math.round(done / total * 100);
+        bar.style.width = pct + '%';
+        const elapsed = (performance.now() - t0) / 1000, eta = elapsed / done * (total - done);
+        txt.textContent = `جمله ${faDigits(done)} از ${faDigits(total)} (${faDigits(pct)}٪)` + (groups.length > 1 ? ` — فایل ${faDigits(g + 1)} از ${faDigits(groups.length)}` : '') +
+          (done > 3 ? ` — باقی‌مانده ~${faDigits(Math.ceil(eta / 60))} دقیقه` : '');
+        if (done % 4 === 0) await new Promise(r => setTimeout(r, 0));
+      }
+      if (exportCancelled || !writer) break;
+      const titleIdx = isHeading[a] ? a : chapterStartFor(a);
+      const base = batchMode
+        ? `${batchMode.prefix}-${String(g + 1).padStart(2, '0')}_${safe(titleIdx >= 0 ? sentences[titleIdx] : currentBookName)}`
+        : groups.length > 1
+        ? `${String(g + 1).padStart(2, '0')}_${safe(titleIdx >= 0 ? sentences[titleIdx] : currentBookName)}`
+        : safe(currentBookName);
+      files.push({ name: `${base}.${format}`, blob: writer.finish() });
+      if (withSubs) {
+        files.push({ name: `${base}.srt`, blob: new Blob(['\uFEFF' + srt.join('\n')], { type: 'text/plain;charset=utf-8' }) });
+        files.push({ name: `${base}.lrc`, blob: new Blob([`[ti:${currentBookName}]\n` + lrc.join('\n')], { type: 'text/plain;charset=utf-8' }) });
+      }
+    }
+
+    if (exportCancelled) { txt.textContent = 'لغو شد.'; setStatus('ساخت فایل لغو شد', true); return false; }
+    if (files.length > 3 || byChapter) {
+      txt.textContent = 'در حال بسته‌بندی ZIP…';
+      await waitForJSZip();
+      const zip = new JSZip();
+      for (const f of files) zip.file(f.name, f.blob);
+      const zblob = await zip.generateAsync({ type: 'blob', compression: 'STORE' });
+      downloadBlob(zblob, batchMode ? batchMode.zipName : `${safe(currentBookName)}_کتاب_صوتی.zip`);
+    } else {
+      for (const f of files) { downloadBlob(f.blob, f.name); await new Promise(r => setTimeout(r, 400)); }
+    }
+    bar.style.width = '100%';
+    const sizeMb = files.reduce((s, f) => s + f.blob.size, 0) / 1048576;
+    txt.textContent = `✅ آماده شد — ${faDigits(files.length)} فایل، ${faDigits(sizeMb.toFixed(1))} مگابایت. دانلود شروع شد.`;
+    setStatus('فایل کتاب صوتی ساخته شد ✓');
+    return true;
+  } catch (e) {
+    console.error(e);
+    txt.textContent = '❌ خطا: ' + (e.message || e);
+    setStatus('خطا در ساخت فایل صوتی', true);
+    return false;
+  } finally {
+    exportRunning = false;
+    startBtn.disabled = false; startBtn.classList.remove('opacity-50'); cancelBtn.classList.add('hidden');
+  }
+}
+
+// ============================================================
+//  SEEK / VIEW / DOWNLOAD
+// ============================================================
+function seekProgress(e) {
+  if (sentences.length === 0) return;
+  const rect = e.currentTarget.getBoundingClientRect();
+  const ratio = Math.max(0, Math.min(1, (rect.right - e.clientX) / rect.width));   // RTL: right edge = start
+  jumpToSentence(Math.min(sentences.length - 1, Math.floor(ratio * sentences.length)));
+}
+
+function switchView(view) {
+  const reader = document.getElementById('readerView'), editor = document.getElementById('editorView');
+  const rBtn = document.getElementById('viewReaderBtn'), eBtn = document.getElementById('viewEditorBtn');
+  const on = 'text-xs font-bold px-3.5 py-1.5 rounded-xl bg-indigo-50 text-indigo-700';
+  const off = 'text-xs font-medium px-3.5 py-1.5 rounded-xl text-slate-500 hover:bg-slate-50';
+  if (view === 'reader') {
+    syncFromEditor();
+    reader.classList.remove('hidden'); editor.classList.add('hidden');
+    rBtn.className = on; eBtn.className = off;
+    scrollToActive();
+  } else {
+    pauseAudio();
+    reader.classList.add('hidden'); editor.classList.remove('hidden');
+    eBtn.className = on; rBtn.className = off;
+  }
+}
+
+function downloadTextFile() {
+  const text = document.getElementById('editorView').value;
+  if (!text.trim()) { setStatus('متنی برای ذخیره وجود ندارد', true); return; }
+  downloadBlob(new Blob([text], { type: 'text/plain;charset=utf-8' }), `${currentBookName}_متن.txt`);
+}
+
+// ============================================================
+//  BOOKMARK (text hash + timestamp; silent auto-save on pause/stop)
+// ============================================================
+function simpleHash(s) {
+  let h = 0;
+  for (let i = 0; i < Math.min(s.length, 200); i++) h = ((h << 5) - h + s.charCodeAt(i)) | 0;
+  return h.toString(36);
+}
+function saveBookmark(silent = false) {
+  if (sentences.length === 0) return;
+  const data = {
+    index: currentIndex,
+    textHash: simpleHash(sentences.slice(0, 10).join('')),
+    timestamp: Date.now(),
+    sentence: sentences[currentIndex] ? sentences[currentIndex].slice(0, 60) : ''
+  };
+  try { localStorage.setItem(`avaketab3_bm_${currentBookName}`, JSON.stringify(data)); } catch (_) {}
+  if (silent) return;
+  const badge = document.getElementById('bookmarkBadge');
+  badge.textContent = `🔖 ذخیره شد (جمله ${faDigits(currentIndex + 1)})`;
+  badge.classList.remove('hidden');
+  setTimeout(() => badge.classList.add('hidden'), 3000);
+}
+function checkAndOfferBookmark() {
+  const raw = localStorage.getItem(`avaketab3_bm_${currentBookName}`);
+  if (!raw) return;
+  try {
+    const data = JSON.parse(raw);
+    if (data.textHash !== simpleHash(sentences.slice(0, 10).join(''))) return;
+    if (data.index <= 0 || data.index >= sentences.length) return;
+    pendingBookmark = data;
+    const date = new Date(data.timestamp).toLocaleDateString('fa-IR');
+    document.getElementById('bookmarkModalMsg').textContent = `جمله ${faDigits(data.index + 1)}: «${data.sentence}...»\nذخیره‌شده در ${date}`;
+    document.getElementById('bookmarkModal').classList.remove('hidden');
+  } catch {}
+}
+function restoreBookmark() {
+  document.getElementById('bookmarkModal').classList.add('hidden');
+  if (pendingBookmark) {
+    currentIndex = pendingBookmark.index;
+    updateStats();
+    const badge = document.getElementById('bookmarkBadge');
+    badge.textContent = `🔖 ادامه از جمله ${faDigits(currentIndex + 1)}`;
+    badge.classList.remove('hidden');
+  }
+  pendingBookmark = null;
+}
+function dismissBookmark() { document.getElementById('bookmarkModal').classList.add('hidden'); pendingBookmark = null; }
+
+// ============================================================
+//  KEYBOARD SHORTCUTS
+// ============================================================
+function setupKeyboardShortcuts() {
+  document.addEventListener('keydown', e => {
+    if (e.code === 'Escape') {
+      const open = [...document.querySelectorAll('.fixed.inset-0')].find(m => !m.classList.contains('hidden'));
+      if (open) { if (open.id === 'exportModal') closeExportModal(); else if (open.id === 'bookmarkModal') dismissBookmark(); else open.classList.add('hidden'); return; }
+    }
+    const tag = document.activeElement.tagName;
+    if (tag === 'TEXTAREA' || tag === 'INPUT' || tag === 'SELECT') return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    switch (e.code) {
+      case 'Space': e.preventDefault(); togglePlay(); break;
+      case 'ArrowRight': e.preventDefault(); prevSentence(); break;
+      case 'ArrowLeft': e.preventDefault(); nextSentence(); break;
+      case 'Escape': stopAudio(); break;
+      case 'KeyH': highlightCurrentSentence(); break;
+    }
+  });
+}
+
+// ============================================================
+//  MODALS
+// ============================================================
+function toggleHelpModal() { document.getElementById('helpModal').classList.toggle('hidden'); }
+function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+document.querySelectorAll('.fixed.inset-0').forEach(m => m.addEventListener('click', function (e) {
+  if (e.target !== this) return;
+  if (this.id === 'bookmarkModal') dismissBookmark();
+  else if (this.id === 'exportModal') closeExportModal();
+  else this.classList.add('hidden');
+}));
+
+// ============================================================
+//  PWA: service worker (only when served over http/https)
+// ============================================================
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
+</script>
+
+<script>
+// ============================================================
+//  SERVER ENGINE  (AvaKetab Studio local server: Parsi-Go ONNX + native Piper + mastering + M4B + podcast)
+//  Auto-detected: the page works fully without it (GitHub Pages / file://), and gains this engine when
+//  avaketab_server.py is reachable (same origin, or the address typed in the panel).
+// ============================================================
+const SRV = { online: false, base: '', st: null, voices: [], timer: null, exporting: false };
+const srvEl = id => document.getElementById(id);
+const srvUrl = p => SRV.base + p;
+
+async function srvFetch(path, opts = {}, timeoutMs = 0) {
+  const ctl = new AbortController();
+  const t = timeoutMs ? setTimeout(() => ctl.abort(), timeoutMs) : null;
+  try { return await fetch(srvUrl(path), { ...opts, signal: ctl.signal }); }
+  finally { if (t) clearTimeout(t); }
+}
+async function srvJson(path, opts, timeoutMs) {
+  const r = await srvFetch(path, opts, timeoutMs);
+  if (!r.ok) {
+    let d = ''; try { d = (await r.json()).detail || ''; } catch (_) {}
+    throw new Error(d || ('HTTP ' + r.status));
+  }
+  return r.json();
+}
+
+async function srvDetect(base) {
+  if (base === undefined) {
+    let saved = ''; try { saved = localStorage.getItem('avaketab_server_url') || ''; } catch (_) {}
+    base = saved;
+    if (!base && location.protocol === 'file:') { srvSetOffline('برای اتصال، آدرس سرور را بنویسید (مثلاً http://127.0.0.1:8000).'); return false; }
+  }
+  base = (base || '').trim().replace(/\/+$/, '');
+  if (base && !/^https?:\/\//i.test(base)) base = 'http://' + base;
+  const prev = SRV.base; SRV.base = base;
+  try {
+    const st = await srvJson('/api/status', {}, 3500);
+    if (st.gateway !== 'online') throw new Error('bad gateway');
+    SRV.online = true; SRV.st = st;
+    try { localStorage.setItem('avaketab_server_url', base); } catch (_) {}
+    srvEl('srvUrlInput').value = base;
+    await srvLoadVoices();
+    srvRender();
+    return true;
+  } catch (e) {
+    SRV.base = prev; SRV.online = false;
+    srvSetOffline(base ? `به ${base} وصل نشد. مطمئن شوید سرور اجرا است.` : 'سرور محلی پیدا نشد — موتورهای دیگر بدون سرور کار می‌کنند.');
+    return false;
+  }
+}
+function srvSetOffline(msg) {
+  SRV.online = false;
+  srvEl('srvTabDot').className = 'inline-block w-2 h-2 rounded-full bg-slate-300 align-middle mr-1';
+  srvEl('srvStateText').textContent = msg;
+  srvEl('srvOfflineHelp').classList.remove('hidden');
+  srvEl('srvOnlineBox').classList.add('hidden');
+  if (engine === 'server') { switchEngine('cloud'); setStatus('سرور در دسترس نیست — به راوی آنلاین برگشتیم', true); }
+}
+async function srvLoadVoices() {
+  try { SRV.voices = (await srvJson('/api/voices', {}, 5000)).voices || []; } catch (_) { SRV.voices = []; }
+}
+async function srvConnectClick() {
+  srvEl('srvStateText').textContent = 'در حال اتصال…';
+  const ok = await srvDetect(srvEl('srvUrlInput').value);
+  if (ok) setStatus('به سرور وصل شد ✓');
+}
+
+function srvOpt(value, label, selected) {
+  const o = document.createElement('option'); o.value = value; o.textContent = label; if (selected) o.selected = true; return o;
+}
+function srvRender() {
+  const st = SRV.st;
+  srvEl('srvTabDot').className = 'inline-block w-2 h-2 rounded-full bg-emerald-500 align-middle mr-1';
+  srvEl('srvOfflineHelp').classList.add('hidden');
+  srvEl('srvOnlineBox').classList.remove('hidden');
+  const pt = st.persian_tts.online, pp = st.piper.online;
+  srvEl('srvStateText').textContent = `✅ وصل شد — پارسی‌گو: ${pt ? 'آماده' : 'نصب نشده'} | Piper: ${pp ? faDigits(st.piper.models.length) + ' صدا' : 'نصب نشده'} | MP3: ${st.mp3_encoder_ready ? 'آماده' : '—'} | M4B: ${st.ffmpeg_available ? 'آماده' : 'نیاز به ffmpeg'}`;
+  // engine default: whichever is installed
+  const engSel = srvEl('srvEngine');
+  let saved = ''; try { saved = localStorage.getItem('avaketab_srv_engine') || ''; } catch (_) {}
+  engSel.value = saved && ((saved === 'persian_tts' && pt) || (saved === 'piper' && pp)) ? saved : (pt ? 'persian_tts' : 'piper');
+  srvOnEngineChange(true);
+  const lan = st.network;
+  srvEl('srvLanText').innerHTML = lan.lan_accessible
+    ? `📱 اتصال گوشی در وای‌فای خانه: <b dir="ltr">${lan.lan_url}</b>`
+    : '📱 برای استفاده از گوشی، سرور را با start_avaketab_lan اجرا کنید.';
+  srvRenderModels();
+}
+function srvPiperFa() { return (SRV.st && SRV.st.piper.models) || []; }
+function srvOnEngineChange(quiet) {
+  const eng = srvEl('srvEngine').value;
+  try { localStorage.setItem('avaketab_srv_engine', eng); } catch (_) {}
+  const v = srvEl('srvVoice'), d = srvEl('srvDialogue');
+  const prevV = v.value, prevD = d.value;
+  v.innerHTML = ''; d.innerHTML = '';
+  d.appendChild(srvOpt('', 'همان راوی'));
+  if (eng === 'persian_tts') {
+    for (const x of SRV.voices) { v.appendChild(srvOpt(x.id, x.name + (x.desc ? ' — ' + x.desc : ''), x.id === prevV)); d.appendChild(srvOpt(x.id, x.name, x.id === prevD)); }
+    if (!SRV.voices.length) v.appendChild(srvOpt('female_narration.wav', 'بانو · روایت'));
+  } else {
+    for (const m of srvPiperFa()) { v.appendChild(srvOpt(m.filename, m.label, m.filename === prevV)); d.appendChild(srvOpt(m.filename, m.label, m.filename === prevD)); }
+    if (!srvPiperFa().length) v.appendChild(srvOpt('', 'هیچ مدل Piper نصب نیست — از «مدیریت مدل‌ها» دانلود کنید'));
+  }
+  srvEl('srvCloneRow').classList.toggle('hidden', eng !== 'persian_tts');
+  if (!quiet) neuralCacheClear();
+}
+function srvOnVoiceChange() { neuralCacheClear(); }
+
+function srvPayload(text, extra = {}) {
+  const eng = srvEl('srvEngine').value;
+  const dlg = srvEl('srvDialogue').value;
+  const en = (SRV.st.piper.english_models || [])[0];
+  return {
+    text, engine: eng,
+    voice: eng === 'persian_tts' ? srvEl('srvVoice').value : 'female_narration.wav',
+    piper_model: eng === 'piper' ? (srvEl('srvVoice').value || null) : null,
+    dialogue_mode: !!dlg, dialogue_voice: dlg || null,
+    pace: parseFloat(srvEl('srvPace').value) || 1.0,
+    normalize_numbers: false,                 // already handled (or deliberately skipped) by speechText()
+    bilingual_mode: srvEl('srvBilingual').checked && !!en,
+    english_piper_model: en ? en.filename : null,
+    studio_mastering: srvEl('srvMastering').checked,
+    ...extra
+  };
+}
+
+// decode the server's PCM16 / float32 WAV into Float32 samples
+function srvParseWav(buf) {
+  const v = new DataView(buf);
+  let off = 12, fmt = 1, ch = 1, sr = 22050, bits = 16, dataOff = -1, dataLen = 0;
+  while (off + 8 <= v.byteLength) {
+    const id = String.fromCharCode(v.getUint8(off), v.getUint8(off + 1), v.getUint8(off + 2), v.getUint8(off + 3));
+    const size = v.getUint32(off + 4, true);
+    if (id === 'fmt ') { fmt = v.getUint16(off + 8, true); ch = v.getUint16(off + 10, true); sr = v.getUint32(off + 12, true); bits = v.getUint16(off + 22, true); }
+    else if (id === 'data') { dataOff = off + 8; dataLen = Math.min(size, v.byteLength - dataOff); break; }
+    off += 8 + size + (size & 1);
+  }
+  if (dataOff < 0) throw new Error('فایل صوتی سرور نامعتبر است');
+  const bytes = bits / 8, n = Math.floor(dataLen / bytes / ch);
+  const out = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const p = dataOff + i * ch * bytes;
+    out[i] = fmt === 3 ? v.getFloat32(p, true) : bits === 16 ? v.getInt16(p, true) / 32768 : (v.getUint8(p) - 128) / 128;
+  }
+  return { audio: out, sr };
+}
+
+async function srvSynth(text) {
+  const clean = (text || '').trim();
+  if (!/[\p{L}\d]/u.test(clean)) return { audio: new Float32Array(2400), sr: 24000 };
+  const r = await srvFetch('/api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(srvPayload(clean)) });
+  if (!r.ok) {
+    let d = ''; try { d = (await r.json()).detail || ''; } catch (_) {}
+    throw new Error(d || ('خطای سرور ' + r.status));
+  }
+  return srvParseWav(await r.arrayBuffer());
+}
+async function srvEnsureReady() {
+  if (!SRV.online && !(await srvDetect())) return false;
+  const eng = srvEl('srvEngine').value;
+  const ok = eng === 'persian_tts' ? SRV.st.persian_tts.online : SRV.st.piper.online;
+  if (!ok) setStatus(eng === 'persian_tts' ? 'مدل پارسی‌گو نصب نیست — از «مدیریت مدل‌ها» دانلود کنید' : 'هیچ مدل Piper روی سرور نصب نیست', true);
+  return ok;
+}
+
+// ---------- voice cloning ----------
+async function srvUploadVoice(inp) {
+  const f = inp.files[0]; inp.value = '';
+  if (!f) return;
+  const fd = new FormData(); fd.append('file', f);
+  setStatus('در حال ساخت صدای کلون…');
+  try {
+    const j = await srvJson('/api/voice/upload', { method: 'POST', body: fd });
+    await srvLoadVoices(); srvOnEngineChange(true);
+    srvEl('srvVoice').value = j.id; neuralCacheClear();
+    setStatus(`صدای جدید ساخته شد (${faDigits(j.seconds)} ثانیه) ✓`);
+  } catch (e) { setStatus('کلون صدا ناموفق بود: ' + e.message, true); }
+}
+
+// ---------- model manager ----------
+async function srvRenderModels() {
+  const box = srvEl('srvModelList');
+  try {
+    const m = await srvJson('/api/models/status', {}, 6000);
+    const rows = [{ key: 'persian_tts', label: 'پارسی‌گو (ONNX، حدود ۱ گیگابایت)', installed: m.persian_tts_installed }]
+      .concat(m.piper_voices.map(v => ({ key: v.key, label: 'Piper — ' + v.label, installed: v.installed })));
+    box.innerHTML = '';
+    for (const r of rows) {
+      const row = document.createElement('div');
+      row.className = 'flex items-center justify-between gap-2 text-xs';
+      const name = document.createElement('span'); name.textContent = r.label; name.className = 'flex-1';
+      const btn = document.createElement('button');
+      btn.className = r.installed ? 'text-emerald-700 text-[11px] font-semibold' : 'bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-semibold px-3 py-1 rounded-lg';
+      btn.textContent = r.installed ? '✓ نصب شده' : 'دانلود';
+      btn.disabled = r.installed;
+      btn.onclick = () => srvDownload(r.key);
+      row.append(name, btn); box.appendChild(row);
+    }
+    const busy = Object.values(m.tasks || {}).some(t => t.status === 'downloading');
+    if (busy) srvPollDownloads();
+  } catch (e) { box.textContent = 'خواندن فهرست مدل‌ها ممکن نشد.'; }
+}
+async function srvDownload(key) {
+  try { await srvJson('/api/models/download', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ target: key }) }); srvPollDownloads(); }
+  catch (e) { srvEl('srvModelMsg').textContent = '❌ ' + e.message; }
+}
+function srvPollDownloads() {
+  if (SRV.timer) return;
+  SRV.timer = setInterval(async () => {
+    try {
+      const { tasks } = await srvJson('/api/models/progress', {}, 5000);
+      const act = Object.values(tasks).filter(t => t.status === 'downloading');
+      const last = act[0] || Object.values(tasks).slice(-1)[0];
+      if (last) srvEl('srvModelMsg').textContent = `${last.message || ''} ${last.status === 'downloading' ? '(' + faDigits(Math.round(last.percent)) + '٪)' : ''}`;
+      if (!act.length) {
+        clearInterval(SRV.timer); SRV.timer = null;
+        SRV.st = await srvJson('/api/status', {}, 5000); await srvLoadVoices(); srvRender();
+      }
+    } catch (_) { clearInterval(SRV.timer); SRV.timer = null; }
+  }, 1500);
+}
+async function srvClearCache() {
+  try { const j = await srvJson('/api/cache/clear', { method: 'DELETE' }); setStatus(`کش سرور پاک شد (${faDigits(j.removed)} فایل)`); neuralCacheClear(); }
+  catch (e) { setStatus('پاک‌کردن کش ناموفق بود', true); }
+}
+
+// ---------- server-side full export (mastering + ambient + M4B chapters) ----------
+async function srvStartExport() {
+  if (SRV.exporting) return;
+  if (!sentences.length) return;
+  if (!(await srvEnsureReady())) { alert('موتور سرور آماده نیست.'); return; }
+  syncFromEditor();
+  const from = Math.max(1, +srvEl('exportFrom').value || 1) - 1;
+  const to = Math.min(sentences.length, +srvEl('exportTo').value || sentences.length) - 1;
+  if (to < from) { alert('بازه‌ی جمله‌ها نادرست است.'); return; }
+  stopAudio();
+  const items = [];
+  for (let i = from; i <= to; i++) items.push({ text: speechText(i), is_heading: !!isHeading[i] });
+  const base = srvPayload('');
+  delete base.text;
+  const body = {
+    ...base, title: currentBookName, format: srvEl('srvExportFormat').value,
+    ambient_preset: srvEl('ambientPresetSelect').value, ambient_level: parseFloat(srvEl('ambientLevelRange').value) || 0.35,
+    include_subtitles: srvEl('exportSubs').checked, items
+  };
+  const btn = srvEl('srvExportBtn'), wrap = srvEl('srvExportProgWrap'), bar = srvEl('srvExportProg'), txt = srvEl('srvExportText');
+  SRV.exporting = true; btn.disabled = true; btn.classList.add('opacity-50'); wrap.classList.remove('hidden'); bar.style.width = '0%'; txt.textContent = 'ارسال به سرور…';
+  try {
+    const { job_id } = await srvJson('/api/audiobook/export', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    for (;;) {
+      await new Promise(r => setTimeout(r, 1200));
+      const j = await srvJson('/api/audiobook/status/' + job_id, {}, 8000);
+      bar.style.width = (j.percent || 0) + '%';
+      txt.textContent = `${j.stage || ''} (${faDigits(j.percent || 0)}٪)`;
+      if (j.status === 'completed') {
+        const urls = [j.download_url, j.srt_url, j.lrc_url].filter(Boolean);
+        for (const u of urls) {
+          const r = await srvFetch(u); const b = await r.blob();
+          downloadBlob(b, decodeURIComponent(u.split('/').pop()).replace(/^[0-9a-f]{10}_/, ''));
+          await new Promise(r2 => setTimeout(r2, 400));
+        }
+        txt.textContent = '✅ ' + (j.stage || 'آماده شد') + (j.warning ? ' — ' + j.warning : '');
+        setStatus('کتاب صوتی روی سرور ساخته شد ✓');
+        return;
+      }
+      if (j.status === 'failed') throw new Error(j.error || 'ساخت ناموفق بود');
+      if (j.status === 'cancelled') { txt.textContent = 'لغو شد.'; return; }
+    }
+  } catch (e) { txt.textContent = '❌ ' + (e.message || e); setStatus('ساخت روی سرور ناموفق بود', true); }
+  finally { SRV.exporting = false; btn.disabled = false; btn.classList.remove('opacity-50'); }
+}
+
+// ---------- podcast ----------
+function srvOpenPodcast() {
+  srvEl('podScript').classList.add('hidden'); srvEl('podActions').classList.add('hidden'); srvEl('podSource').textContent = '';
+  srvEl('podcastModal').classList.remove('hidden');
+}
+async function srvGeneratePodcast() {
+  syncFromEditor();
+  const a = Math.max(0, chapterStartFor(currentIndex)), b = chapterEndFor(currentIndex);
+  const text = sentences.slice(a, b + 1).join(' ').slice(0, 4500);
+  const btn = srvEl('podGenBtn'); btn.disabled = true; btn.textContent = 'در حال ساخت…';
+  try {
+    const j = await srvJson('/api/podcast/generate', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text, host_name: srvEl('podHost').value || 'سارا', guest_name: srvEl('podGuest').value || 'امیر' }) }, 120000);
+    srvEl('podScript').value = j.script; srvEl('podScript').classList.remove('hidden'); srvEl('podActions').classList.remove('hidden');
+    srvEl('podSource').textContent = 'منبع: ' + j.source;
+  } catch (e) { srvEl('podSource').textContent = '❌ ' + e.message; }
+  finally { btn.disabled = false; btn.textContent = 'ساخت متن پادکست'; }
+}
+function srvUsePodcast() {
+  const t = srvEl('podScript').value.trim();
+  if (!t) return;
+  stopAudio(); currentBookName = 'پادکست ' + currentBookName;
+  loadBookText(t, 'متن پادکست بارگذاری شد');
+  const d = srvEl('srvDialogue');
+  if (!d.value && d.options.length > 1) d.selectedIndex = Math.min(2, d.options.length - 1);   // second voice for the «guest» lines
+  neuralCacheClear(); closeModal('podcastModal');
+}
+
+window.addEventListener('DOMContentLoaded', async () => {
+  const ok = await srvDetect();
+  if (ok && !localStorage.getItem('avaketab_engine')) setStatus('سرور محلی پیدا شد — تب «سرور محلی» فعال است ✓');
+  if (!ok && engine === 'server') switchEngine('cloud');
+});
+</script>
+
+<script type="module">
+// Local on-device MMS TTS (transformers.js). Weights fetched once from Hugging Face, cached by the browser.
+let synthesizer = null;
+window.__tts = null;
+try {
+  const { pipeline, env } = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3');
+  env.allowLocalModels = false;
+  env.useBrowserCache = true;
+  window.__tts = {
+    async load(id, device, onProgress) {
+      synthesizer = null;
+      const opts = { progress_callback: onProgress, dtype: 'q8' };
+      if (device === 'webgpu' && navigator.gpu) { opts.device = 'webgpu'; opts.dtype = 'fp32'; }
+      try { synthesizer = await pipeline('text-to-speech', id, opts); }
+      catch (e) {
+        if (opts.dtype === 'q8') { delete opts.dtype; synthesizer = await pipeline('text-to-speech', id, opts); } else throw e;
+      }
+    },
+    async synth(text) {
+      if (!synthesizer) throw new Error('model not loaded');
+      const clean = text.replace(/[\u200c\u200d]/g, ' ')
+        .replace(/[.,،؛;:!?؟«»"()\[\]{}…\n\r\t]+/g, ' ')
+        .replace(/[^\u0600-\u06FF \-']/g, '')
+        .replace(/\s+/g, ' ').trim();
+      if (!clean) return { audio: new Float32Array(1600), sr: 16000 };
+      const out = await synthesizer(clean);
+      return { audio: out.audio, sr: out.sampling_rate };
+    }
+  };
+} catch (e) { console.warn('Local TTS library failed to load', e); }
+</script>
+
+<script type="module">
+// Piper VITS voices fully in the browser (espeak-ng phonemizer WASM + onnxruntime-web). No server needed.
+const PIPER_HF = 'https://huggingface.co/rhasspy/piper-voices/resolve/main';
+const PHON_BASE = 'https://cdn.jsdelivr.net/npm/@diffusionstudio/piper-wasm@1.0.0/build/piper_phonemize';
+const PHON_JS = 'https://cdn.jsdelivr.net/npm/@diffusionstudio/vits-web@1.0.3/dist/piper-DeOu3H9E.js';
+const ORT_VER = '1.18.0';
+const PIPER_CACHE = 'avaketab-piper-v1';
+let ort = null, phonMod = null, phonWasm = null, phonData = null;
+const sessions = new Map();
+
+async function cachedFetch(url, onProgress) {
+  let cache = null;
+  try { cache = await caches.open(PIPER_CACHE); const hit = await cache.match(url); if (hit) return await hit.arrayBuffer(); } catch (_) {}
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`HTTP ${res.status} — ${url.split('/').pop()}`);
+  const total = +(res.headers.get('Content-Length') || 0);
+  const reader = res.body.getReader(); const parts = []; let loaded = 0;
+  for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); loaded += value.length; onProgress && onProgress({ loaded, total }); }
+  const blob = new Blob(parts);
+  if (cache) { try { await cache.put(url, new Response(blob)); } catch (_) {} }
+  return await blob.arrayBuffer();
+}
+async function ensureRuntime() {
+  if (!ort) {
+    ort = await import(`https://cdn.jsdelivr.net/npm/onnxruntime-web@${ORT_VER}/dist/esm/ort.min.js`);
+    ort.env.wasm.wasmPaths = `https://cdn.jsdelivr.net/npm/onnxruntime-web@${ORT_VER}/dist/`;
+    ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 1) : 1;
+  }
+  if (!phonMod) phonMod = await import(PHON_JS);
+  if (!phonWasm) phonWasm = await cachedFetch(PHON_BASE + '.wasm');
+  if (!phonData) phonData = await cachedFetch(PHON_BASE + '.data');
+}
+async function phonemize(text, voice) {
+  const ids = [];
+  const mod = await phonMod.createPiperPhonemize({
+    wasmBinary: phonWasm.slice(0),
+    getPreloadedPackage: () => phonData.slice(0),
+    locateFile: f => f.endsWith('.wasm') ? PHON_BASE + '.wasm' : f.endsWith('.data') ? PHON_BASE + '.data' : f,
+    print: line => { try { ids.push(...JSON.parse(line).phoneme_ids); } catch (_) {} },
+    printErr: () => {},
+  });
+  mod.callMain(['-l', voice, '--input', JSON.stringify([{ text }]), '--espeak_data', '/espeak-ng-data']);
+  return ids;
+}
+// "fa_IR-amir-medium" -> fa/fa_IR/amir/medium/fa_IR-amir-medium.onnx
+function voiceUrl(id) {
+  const m = id.match(/^(([a-z]+)_[A-Z]+)-(.+)-([a-z_]+)$/);
+  if (!m) throw new Error('bad voice id ' + id);
+  return `${PIPER_HF}/${m[2]}/${m[1]}/${m[3]}/${m[4]}/${id}.onnx`;
+}
+window.__piper = {
+  async load(id, onProgress) {
+    await ensureRuntime();
+    if (sessions.has(id)) return;
+    const url = voiceUrl(id);
+    const config = JSON.parse(new TextDecoder().decode(await cachedFetch(url + '.json')));
+    const model = await cachedFetch(url, onProgress);
+    const session = await ort.InferenceSession.create(model, { executionProviders: ['wasm'] });
+    sessions.set(id, { session, config });
+  },
+  isLoaded(id) { return sessions.has(id); },
+  async synth(id, text, lengthScale = 1) {
+    const s = sessions.get(id);
+    if (!s) throw new Error('voice not loaded');
+    const { session, config } = s;
+    const ids = await phonemize(text, config.espeak.voice);
+    if (!ids.length) return { audio: new Float32Array(2205), sr: config.audio.sample_rate };
+    const inf = config.inference;
+    const feeds = {
+      input: new ort.Tensor('int64', BigInt64Array.from(ids.map(BigInt)), [1, ids.length]),
+      input_lengths: new ort.Tensor('int64', BigInt64Array.from([BigInt(ids.length)]), [1]),
+      scales: new ort.Tensor('float32', Float32Array.from([inf.noise_scale, inf.length_scale * lengthScale, inf.noise_w]), [3]),
+    };
+    if (config.num_speakers > 1) feeds.sid = new ort.Tensor('int64', BigInt64Array.from([0n]), [1]);
+    const out = await session.run(feeds);
+    return { audio: out.output.data, sr: config.audio.sample_rate };
+  },
+  async cachedVoices() {
+    try {
+      const c = await caches.open(PIPER_CACHE);
+      return (await c.keys()).map(r => r.url).filter(u => u.endsWith('.onnx')).map(u => u.split('/').pop().replace(/\.onnx$/, ''));
+    } catch (_) { return []; }
+  },
+  async clearCache() { sessions.clear(); try { await caches.delete(PIPER_CACHE); } catch (_) {} },
+};
+window.dispatchEvent(new Event('piper-ready'));
+</script>
+</body>
+</html>

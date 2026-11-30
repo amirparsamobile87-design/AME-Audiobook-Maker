@@ -1,4 +1,4 @@
-# هسته سرور یکپارچه آواکتاب (Single-Process FastAPI Studio v4.1)
+# هسته سرور آواکتاب استودیو (Single-Process FastAPI)
 fastapi>=0.100
 uvicorn>=0.23
 pydantic>=2.0
@@ -17,3 +17,6 @@ piper-tts>=1.2.0
 # کدک‌های داخلی تبدیل قطعی به MP3 و M4B (بدون نیاز به نصب دستی ffmpeg روی ویندوز)
 lameenc>=1.7.0
 imageio-ffmpeg>=0.4.9
+
+# مسترینگ استودیویی و تنظیم سرعت پارسی‌گو
+pedalboard>=0.9
