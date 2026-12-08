@@ -9,5 +9,14 @@ persian_tts/uploads/
 cache_audio/
 exports/
 ambient_uploads/
+logs/
 *.log
+config.ini
+.write_test_*
+# packaging outputs and offline kit
+dist/
+build/
+offline/
+*.part
 .DS_Store
+Thumbs.db

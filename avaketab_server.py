@@ -31,17 +31,145 @@ import zipfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
+import configparser
+import logging
+import logging.handlers
 
-import numpy as np
-import uvicorn
-from fastapi import FastAPI, File, HTTPException, UploadFile
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, Response, StreamingResponse
-from pydantic import BaseModel
+# Windows consoles / redirected output may not be UTF-8: never crash on printing Persian text.
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(errors="replace", line_buffering=True)
+    except Exception:
+        pass
+
+try:
+    import numpy as np
+    import uvicorn
+    from fastapi import FastAPI, File, HTTPException, UploadFile
+    from fastapi.middleware.cors import CORSMiddleware
+    from fastapi.responses import FileResponse, Response, StreamingResponse
+    from pydantic import BaseModel
+except ImportError as _imp_err:  # clear message instead of a raw traceback for office users
+    print(
+        f"[خطا] کتابخانه‌ی لازم نصب نیست: {_imp_err.name}\n"
+        "نسخه‌ی نصبی/پرتابل را دوباره نصب کنید، یا برای نسخه‌ی سورس install_dependencies.bat را اجرا کنید.\n"
+        f"[ERROR] Missing Python package: {_imp_err.name}. Run install_dependencies.bat or reinstall.",
+        file=sys.stderr,
+    )
+    sys.exit(1)
+
 
 ROOT_DIR = Path(__file__).resolve().parent
 HTML_FILE = ROOT_DIR / "index.html"
 MANIFEST_FILE = ROOT_DIR / "manifest.json"
+VENDOR_DIR = ROOT_DIR / "vendor"
+
+
+# ---------------------------------------------------------------------------
+# 0. Packaging: version, configuration file and logging
+# ---------------------------------------------------------------------------
+def _read_version() -> str:
+    try:
+        return (ROOT_DIR / "VERSION").read_text(encoding="utf-8").strip() or "0.0.0"
+    except OSError:
+        return "0.0.0"
+
+
+APP_NAME = "AvaKetab Studio"
+APP_VERSION = _read_version()
+
+CONFIG_FILE = ROOT_DIR / "config.ini"
+CONFIG_DEFAULT_FILE = ROOT_DIR / "config.default.ini"
+
+_CONFIG_DEFAULTS = {
+    "server": {"host": "127.0.0.1", "port": "8000", "lan_access": "false", "open_browser": "true", "auto_port": "true"},
+    "paths": {"exports_dir": "exports"},
+    "logging": {"level": "INFO", "file": "logs/avaketab.log", "max_mb": "5", "backups": "3"},
+    "network": {"allow_online_downloads": "true"},
+}
+
+
+def load_config() -> configparser.ConfigParser:
+    """Load config.ini (created from config.default.ini on first run). Never raises."""
+    cfg = configparser.ConfigParser()
+    cfg.read_dict(_CONFIG_DEFAULTS)
+    if not CONFIG_FILE.is_file() and CONFIG_DEFAULT_FILE.is_file():
+        try:
+            shutil.copy2(CONFIG_DEFAULT_FILE, CONFIG_FILE)
+        except OSError:
+            pass
+    for f in (CONFIG_DEFAULT_FILE, CONFIG_FILE):
+        if f.is_file():
+            try:
+                cfg.read(f, encoding="utf-8-sig")
+            except (configparser.Error, UnicodeDecodeError) as e:
+                print(f"[هشدار] فایل تنظیمات {f.name} خراب است و نادیده گرفته شد: {e}", file=sys.stderr)
+    return cfg
+
+
+CONFIG = load_config()
+
+
+def _resolve_dir(value: str) -> Path:
+    p = Path(os.path.expandvars(os.path.expanduser(value.strip())))
+    return p if p.is_absolute() else ROOT_DIR / p
+
+
+def setup_logging() -> logging.Logger:
+    lg = logging.getLogger("avaketab")
+    if lg.handlers:
+        return lg
+    level = getattr(logging, CONFIG.get("logging", "level", fallback="INFO").upper(), logging.INFO)
+    lg.setLevel(level)
+    fmt = logging.Formatter("%(asctime)s [%(levelname)s] %(name)s: %(message)s")
+    for name in ("uvicorn", "uvicorn.error", "uvicorn.access"):
+        logging.getLogger(name).setLevel(level)
+    if sys.stderr is not None:
+        ch = logging.StreamHandler(sys.stderr)
+        ch.setFormatter(logging.Formatter("%(levelname)s: %(message)s"))
+        lg.addHandler(ch)
+        logging.getLogger("uvicorn").addHandler(ch)
+        logging.getLogger("uvicorn").propagate = False
+    log_file = _resolve_dir(CONFIG.get("logging", "file", fallback="logs/avaketab.log"))
+    try:
+        log_file.parent.mkdir(parents=True, exist_ok=True)
+        fh = logging.handlers.RotatingFileHandler(
+            log_file,
+            maxBytes=max(1, CONFIG.getint("logging", "max_mb", fallback=5)) * 1024 * 1024,
+            backupCount=max(0, CONFIG.getint("logging", "backups", fallback=3)),
+            encoding="utf-8",
+        )
+        fh.setFormatter(fmt)
+        lg.addHandler(fh)
+        logging.getLogger("uvicorn").addHandler(fh)  # uvicorn.error / uvicorn.access propagate here
+    except OSError as e:
+        print(f"[هشدار] امکان ساخت فایل گزارش ({log_file}) نیست: {e}", file=sys.stderr)
+    return lg
+
+
+log = setup_logging()
+ALLOW_ONLINE_DOWNLOADS = CONFIG.getboolean("network", "allow_online_downloads", fallback=True)
+
+
+def check_install_dir_writable() -> None:
+    """The app stores models/cache/exports next to itself; fail early with a clear message if it cannot."""
+    probe = ROOT_DIR / f".write_test_{os.getpid()}"
+    try:
+        probe.write_text("ok", encoding="utf-8")
+        probe.unlink()
+    except OSError:
+        msg = (
+            f"پوشه‌ی برنامه ({ROOT_DIR}) قابل نوشتن نیست.\n"
+            "برنامه را در پوشه‌ای نصب کنید که کاربر اجازه‌ی نوشتن داشته باشد "
+            "(نصب‌کننده به‌صورت پیش‌فرض در %LOCALAPPDATA%\\Programs\\AvaKetab نصب می‌کند) "
+            "یا نسخه‌ی پرتابل را در درایو D: باز کنید."
+        )
+        print(msg, file=sys.stderr)
+        log.error("Install dir not writable: %s", ROOT_DIR)
+        sys.exit(3)
+
+
+check_install_dir_writable()
 
 PERSIAN_TTS_DIR = ROOT_DIR / "persian_tts"
 PERSIAN_SCRIPTS_DIR = PERSIAN_TTS_DIR / "scripts"
@@ -53,7 +181,7 @@ PERSIAN_UPLOADS_DIR = PERSIAN_TTS_DIR / "uploads" / "voices"
 PIPER_MODELS_DIR = ROOT_DIR / "models" / "piper"
 
 CACHE_DIR = ROOT_DIR / "cache_audio"
-EXPORTS_DIR = ROOT_DIR / "exports"
+EXPORTS_DIR = _resolve_dir(CONFIG.get("paths", "exports_dir", fallback="exports") or "exports")
 AMBIENT_DIR = ROOT_DIR / "ambient_uploads"
 
 for d in (PERSIAN_ONNX_DIR, PERSIAN_V2_DIR, PERSIAN_UPLOADS_DIR, PIPER_MODELS_DIR, CACHE_DIR, EXPORTS_DIR, AMBIENT_DIR):
@@ -146,7 +274,7 @@ _NON_PIPER_ONNX_PREFIXES = (
     "test_voice",
 )
 
-app = FastAPI(title="آواکتاب یکپارچه — استودیو کامل کتاب صوتی فارسی (v6)")
+app = FastAPI(title="آواکتاب استودیو — تبدیل متن و سند فارسی به فایل صوتی", version=APP_VERSION)
 
 app.add_middleware(
     CORSMiddleware,
@@ -518,16 +646,6 @@ def encode_wav_bytes_to_mp3_bytes(wav_bytes: bytes) -> bytes:
             )
             return out_mp3.read_bytes()
 
-    if importlib.util.find_spec("lameenc") is None:
-        try:
-            subprocess.run(
-                [sys.executable, "-m", "pip", "install", "-q", "lameenc"],
-                check=True,
-                timeout=90,
-            )
-        except Exception:
-            pass
-
     if importlib.util.find_spec("lameenc") is not None:
         import lameenc
 
@@ -564,6 +682,29 @@ REQUIRED_PERSIAN_ONNX_FILES = [
 ]
 
 
+# Folders never worth scanning for model files (embedded Python runtime, venvs, caches...)
+_SKIP_SCAN_DIRS = {"runtime", "env", ".venv", "venv", "site-packages", "__pycache__", ".git", "node_modules",
+                   "cache_audio", "exports", "logs", "dist", "build", "offline", "vendor"}
+
+
+def _find_files(root: Path, filename: str, max_depth: int = 4):
+    """Bounded replacement for root.glob('**/filename'): skips runtime/venv folders and limits depth,
+    so a packaged install (with thousands of files in runtime/) stays fast."""
+    if not root.is_dir():
+        return
+    root_depth = len(root.parts)
+    try:
+        for dirpath, dirnames, filenames in os.walk(root):
+            depth = len(Path(dirpath).parts) - root_depth
+            dirnames[:] = [d for d in dirnames if d not in _SKIP_SCAN_DIRS and not d.startswith(".")]
+            if depth >= max_depth:
+                dirnames[:] = []
+            if filename in filenames:
+                yield Path(dirpath) / filename
+    except OSError:
+        return
+
+
 def _is_valid_persian_onnx_dir(d: Path) -> bool:
     if not d.is_dir():
         return False
@@ -583,7 +724,7 @@ def discover_persian_onnx_dir() -> Optional[Path]:
             return c
 
     # Search inside ROOT_DIR
-    for p in ROOT_DIR.glob("**/flow_lm_step.onnx"):
+    for p in _find_files(ROOT_DIR, "flow_lm_step.onnx"):
         if _is_valid_persian_onnx_dir(p.parent):
             return p.parent
 
@@ -606,7 +747,7 @@ def discover_persian_onnx_dir() -> Optional[Path]:
 
 def missing_persian_files_report() -> List[str]:
     check_dir = PERSIAN_ONNX_DIR
-    for p in ROOT_DIR.glob("**/flow_lm_step.onnx"):
+    for p in _find_files(ROOT_DIR, "flow_lm_step.onnx"):
         check_dir = p.parent
         break
     missing = []
@@ -630,15 +771,20 @@ def ensure_persian_v2_assets() -> Path:
         if not search_root.is_dir():
             continue
         try:
-            for p in search_root.glob("**/tokenizer_ph.model"):
+            for p in _find_files(search_root, "tokenizer_ph.model", max_depth=5 if search_root == ROOT_DIR else 3):
                 if p.stat().st_size > 1000:
                     shutil.copy2(p, tok_path)
                     return tok_path
         except Exception:
             pass
 
+    if not ALLOW_ONLINE_DOWNLOADS:
+        raise RuntimeError(
+            f"فایل tokenizer_ph.model پیدا نشد و دانلود اینترنتی در config.ini غیرفعال است. "
+            f"این فایل را در مسیر {tok_path} کپی کنید."
+        )
     url = "https://huggingface.co/mehdi-hf/pocket-tts-farsi-v2/resolve/main/tokenizer_ph.model"
-    req = urllib.request.Request(url, headers={"User-Agent": "AvaKetab-Unified/4.2"})
+    req = urllib.request.Request(url, headers={"User-Agent": f"AvaKetab/{APP_VERSION}"})
     with urllib.request.urlopen(req, timeout=60) as resp:
         tok_path.write_bytes(resp.read())
     return tok_path
@@ -774,7 +920,10 @@ def get_piper_voice(model_filename: Optional[str] = None):
         if cache_k in _piper_voices:
             return _piper_voices[cache_k], chosen, model_path, cfg_path
         try:
-            from piper.voice import PiperVoice
+            try:  # piper-tts >= 1.4 renamed the package to piper_tts ('piper' stays as a deprecated alias)
+                from piper_tts.voice import PiperVoice
+            except ImportError:
+                from piper.voice import PiperVoice
 
             pv = PiperVoice.load(str(model_path), config_path=str(cfg_path), use_cuda=_piper_use_cuda)
             if len(_piper_voices) >= 3:
@@ -980,7 +1129,21 @@ def synthesize_piper_single(
         with _piper_lock:
             buf = io.BytesIO()
             with wave.open(buf, "wb") as wf:
-                try:
+                if hasattr(pv, "synthesize_wav"):
+                    # piper-tts >= 1.3 API: synthesize() yields audio chunks, synthesize_wav() writes a WAV file
+                    try:
+                        from piper_tts.config import SynthesisConfig
+                    except ImportError:
+                        from piper.config import SynthesisConfig
+                    syn_cfg = SynthesisConfig(
+                        speaker_id=speaker_id,
+                        length_scale=length_scale,
+                        noise_scale=noise_scale,
+                    )
+                    if hasattr(syn_cfg, "sentence_silence"):
+                        syn_cfg.sentence_silence = sentence_silence
+                    pv.synthesize_wav(text, wf, syn_config=syn_cfg)
+                else:  # legacy piper-tts 1.2 API
                     pv.synthesize(
                         text,
                         wf,
@@ -989,22 +1152,17 @@ def synthesize_piper_single(
                         noise_scale=noise_scale,
                         sentence_silence=sentence_silence,
                     )
-                except TypeError:
-                    from piper.config import SynthesisConfig
-                    syn_cfg = SynthesisConfig(
-                        speaker_id=speaker_id,
-                        length_scale=length_scale,
-                        noise_scale=noise_scale,
-                    )
-                    pv.synthesize(text, wf, syn_config=syn_cfg)
             return buf.getvalue()
 
     piper_bin = shutil.which("piper")
     if not piper_bin:
-        scripts_dir = Path(sys.executable).parent
-        for cand_name in ("piper.exe", "piper"):
-            if (scripts_dir / cand_name).is_file():
-                piper_bin = str(scripts_dir / cand_name)
+        exe_dir = Path(sys.executable).parent
+        for scripts_dir in (exe_dir, exe_dir / "Scripts"):  # venv vs. embedded runtime layout
+            for cand_name in ("piper.exe", "piper"):
+                if (scripts_dir / cand_name).is_file():
+                    piper_bin = str(scripts_dir / cand_name)
+                    break
+            if piper_bin:
                 break
 
     if piper_bin:
@@ -1279,6 +1437,29 @@ async def serve_icon():
     return FileResponse(ROOT_DIR / "icon.svg", media_type="image/svg+xml")
 
 
+# Locally bundled front-end libraries & fonts (offline operation, no CDN needed)
+if VENDOR_DIR.is_dir():
+    from fastapi.staticfiles import StaticFiles
+
+    app.mount("/vendor", StaticFiles(directory=str(VENDOR_DIR)), name="vendor")
+
+
+@app.get("/api/version")
+async def api_version():
+    return {"name": APP_NAME, "version": APP_VERSION}
+
+
+@app.exception_handler(Exception)
+async def _unhandled_exception(request, exc):
+    log.exception("Unhandled error on %s %s", request.method, request.url.path)
+    from fastapi.responses import JSONResponse
+
+    return JSONResponse(
+        status_code=500,
+        content={"detail": f"خطای داخلی برنامه: {exc}. جزئیات در پوشه‌ی logs ثبت شد."},
+    )
+
+
 def get_lan_ip() -> str:
     try:
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -1308,6 +1489,7 @@ async def api_status():
 
     lan_ip = get_lan_ip()
     return {
+        "version": APP_VERSION,
         "gateway": "online",
         "single_process": True,
         "persian_tts": {
@@ -2122,12 +2304,18 @@ def _worker_download_model(target: str):
         else:
             raise ValueError(f"مدل ناشناخته: {target}")
     except Exception as e:
+        log.exception("Model download failed: %s", target)
         task["status"] = "failed"
-        task["message"] = f"خطا در دانلود: {e}"
+        task["message"] = f"خطا در دانلود (اتصال اینترنت را بررسی کنید یا مدل را آفلاین نصب کنید): {e}"
 
 
 @app.post("/api/models/download")
 async def api_models_download(req: ModelDownloadRequest):
+    if not ALLOW_ONLINE_DOWNLOADS:
+        raise HTTPException(
+            status_code=403,
+            detail="دانلود اینترنتی مدل‌ها در config.ini غیرفعال است. مدل‌ها را به‌صورت آفلاین نصب کنید (راهنمای مدیر سیستم).",
+        )
     target = req.target
     if target != "persian_tts" and target not in PIPER_VOICE_CATALOG:
         raise HTTPException(status_code=400, detail="مدل درخواستی نامعتبر است")
@@ -2152,31 +2340,142 @@ async def api_models_progress():
 # ---------------------------------------------------------------------------
 # Entrypoint
 # ---------------------------------------------------------------------------
+def _port_is_free(host: str, port: int) -> bool:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        try:
+            s.bind(("0.0.0.0" if host == "0.0.0.0" else host, port))
+            return True
+        except OSError:
+            return False
+
+
+def _open_browser_when_ready(url: str, host: str, port: int, timeout: float = 60.0) -> None:
+    def _worker():
+        import webbrowser
+
+        probe_host = "127.0.0.1" if host in ("0.0.0.0", "") else host
+        deadline = time.time() + timeout
+        while time.time() < deadline:
+            try:
+                with socket.create_connection((probe_host, port), timeout=1):
+                    break
+            except OSError:
+                time.sleep(0.5)
+        try:
+            webbrowser.open(url)
+        except Exception:
+            log.warning("Could not open the browser automatically")
+
+    threading.Thread(target=_worker, daemon=True).start()
+
+
+def run_self_check() -> int:
+    """Dependency/installation check used by the launcher and the build script. Returns exit code."""
+    print(f"{APP_NAME} {APP_VERSION} — بررسی نصب")
+    print(f"  Python: {sys.version.split()[0]} ({sys.executable})")
+    ok = True
+    required = ["fastapi", "uvicorn", "pydantic", "multipart", "onnxruntime", "numpy", "scipy",
+                "sentencepiece", "soundfile"]
+    optional = {"piper": "موتور Piper", "lameenc": "تبدیل MP3", "imageio_ffmpeg": "خروجی M4B",
+                "pedalboard": "تنظیم سرعت/مسترینگ"}
+    for mod in required:
+        try:
+            importlib.import_module(mod)  # a real import also catches missing DLLs (e.g. VC++ runtime)
+            print(f"  [OK] {mod}")
+        except Exception as e:
+            ok = False
+            print(f"  [X ] {mod}: {e}")
+            if "DLL" in str(e):
+                print("       → «Microsoft Visual C++ 2015-2022 Redistributable (x64)» را نصب کنید.")
+    for mod, label in optional.items():
+        found = importlib.util.find_spec(mod) is not None
+        print(f"  [{'OK' if found else '--'}] {mod} ({label}{'' if found else ' — غیرفعال'})")
+    for f in ("index.html", "vendor/tailwindcss.js", "persian_tts/scripts/tts_onnx.py"):
+        exists = (ROOT_DIR / f).is_file()
+        ok &= exists
+        print(f"  [{'OK' if exists else 'X '}] {f}")
+    print(f"  مدل پارسی‌گو: {'نصب است' if persian_model_ready() else 'نصب نیست (اختیاری)'}")
+    print(f"  صداهای Piper: {len(list_piper_models())} مدل")
+    print(f"  ffmpeg: {find_ffmpeg_executable() or 'پیدا نشد'}")
+    if not ok:
+        print("نتیجه: نصب ناقص است. requirements.txt را نصب کنید یا نسخه‌ی کامل برنامه را دوباره نصب کنید.")
+        return 1
+    print("نتیجه: همه‌چیز آماده است.")
+    return 0
+
+
+def cli_download(target: str) -> int:
+    if target == "all-fa":
+        targets = ["persian_tts"] + [k for k, m in PIPER_VOICE_CATALOG.items() if m["lang"] == "fa"]
+    elif target == "all":
+        targets = ["persian_tts"] + list(PIPER_VOICE_CATALOG.keys())
+    else:
+        targets = [target]
+    failed = 0
+    for t in targets:
+        print(f"دانلود {t} ...", flush=True)
+        _download_tasks[t] = {"target": t, "status": "downloading", "percent": 0, "message": ""}
+        _worker_download_model(t)
+        print("  " + _download_tasks[t]["message"], flush=True)
+        failed += _download_tasks[t]["status"] != "completed"
+    return 1 if failed else 0
+
+
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="آواکتاب یکپارچه — استودیو کامل کتاب صوتی (نسخه ۶)")
-    parser.add_argument("--host", default="127.0.0.1", help="آدرس میزبان")
-    parser.add_argument("--port", type=int, default=8000, help="پورت اجرا")
+    parser = argparse.ArgumentParser(description=f"آواکتاب استودیو {APP_VERSION} — تبدیل متن و سند فارسی به فایل صوتی")
+    parser.add_argument("--version", action="version", version=f"{APP_NAME} {APP_VERSION}")
+    parser.add_argument("--host", default=None, help="آدرس میزبان (پیش‌فرض از config.ini)")
+    parser.add_argument("--port", type=int, default=None, help="پورت اجرا (پیش‌فرض از config.ini)")
+    parser.add_argument("--lan", action="store_true", help="دسترسی از سایر رایانه‌های شبکه (0.0.0.0)")
+    parser.add_argument("--no-browser", action="store_true", help="مرورگر خودکار باز نشود")
+    parser.add_argument("--check", action="store_true", help="فقط بررسی نصب و وابستگی‌ها")
     parser.add_argument(
-        "--download-piper-voice",
-        choices=list(PIPER_VOICE_CATALOG.keys()),
-        help="دانلود یکی از مدل‌های Piper",
+        "--download-model",
+        choices=["persian_tts", "all-fa", "all"] + list(PIPER_VOICE_CATALOG.keys()),
+        help="دانلود مدل‌ها (برای آماده‌سازی بسته‌ی آفلاین روی رایانه‌ی دارای اینترنت)",
     )
+    parser.add_argument("--download-piper-voice", choices=list(PIPER_VOICE_CATALOG.keys()), help=argparse.SUPPRESS)
     args = parser.parse_args()
 
-    if args.download_piper_voice:
-        _download_tasks[args.download_piper_voice] = {"status": "downloading", "percent": 0, "message": ""}
-        _worker_download_model(args.download_piper_voice)
-        print(_download_tasks[args.download_piper_voice]["message"])
-        sys.exit(0)
+    if args.check:
+        sys.exit(run_self_check())
 
-    _bound_host = args.host
-    _bound_port = args.port
+    if args.download_model or args.download_piper_voice:
+        sys.exit(cli_download(args.download_model or args.download_piper_voice))
+
+    host = args.host or ("0.0.0.0" if (args.lan or CONFIG.getboolean("server", "lan_access", fallback=False))
+                         else CONFIG.get("server", "host", fallback="127.0.0.1"))
+    port = args.port or CONFIG.getint("server", "port", fallback=8000)
+    if not _port_is_free(host, port):
+        if CONFIG.getboolean("server", "auto_port", fallback=True):
+            new_port = next((p for p in range(port + 1, port + 21) if _port_is_free(host, p)), None)
+            if new_port is None:
+                print(f"[خطا] پورت {port} و ۲۰ پورت بعدی اشغال هستند. شاید برنامه از قبل باز است.", file=sys.stderr)
+                sys.exit(2)
+            print(f"[توجه] پورت {port} اشغال بود؛ برنامه روی پورت {new_port} اجرا می‌شود.")
+            port = new_port
+        else:
+            print(f"[خطا] پورت {port} اشغال است. شاید برنامه از قبل باز است؛ یا port را در config.ini عوض کنید.",
+                  file=sys.stderr)
+            sys.exit(2)
+
+    _bound_host = host
+    _bound_port = port
+    local_url = f"http://127.0.0.1:{port}"
     lan = get_lan_ip()
+    log.info("Starting %s %s on %s:%s (root=%s)", APP_NAME, APP_VERSION, host, port, ROOT_DIR)
     print("==========================================================")
-    print(f"  آواکتاب یکپارچه (v6) آماده است: http://{args.host}:{args.port}")
+    print(f"  آواکتاب استودیو نسخه {APP_VERSION} آماده است: {local_url}")
     print(f"  مدل پارسی‌گو: {'شناسایی شد' if persian_model_ready() else 'نصب نشده'}")
     print(f"  مدل‌های Piper: {len(list_piper_models())} مدل شناسایی شد")
-    if args.host == "0.0.0.0":
-        print(f"  آدرس اتصال موبایل در شبکه محلی (LAN): http://{lan}:{args.port}")
+    if host == "0.0.0.0":
+        print(f"  آدرس برای سایر رایانه‌ها/گوشی‌های شبکه (LAN): http://{lan}:{port}")
+    print("  برای بستن برنامه این پنجره را ببندید.")
     print("==========================================================")
-    uvicorn.run(app, host=args.host, port=args.port)
+    if not args.no_browser and CONFIG.getboolean("server", "open_browser", fallback=True):
+        _open_browser_when_ready(local_url, host, port)
+    try:
+        uvicorn.run(app, host=host, port=port, log_config=None)
+    except Exception:
+        log.exception("Server crashed")
+        raise

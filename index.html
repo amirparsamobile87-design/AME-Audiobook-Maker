@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>آواکتاب ۵ | تبدیل کتاب فارسی به کتاب صوتی</title>
+  <title>آواکتاب استودیو | تبدیل متن و سند فارسی به فایل صوتی</title>
   <meta name="description" content="تبدیل PDF، EPUB، Word و متن فارسی به کتاب صوتی — کاملاً در مرورگر، با مدل‌های صوتی محلی Piper و MMS" />
   <meta name="theme-color" content="#4f46e5" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -12,10 +12,9 @@
   <link rel="icon" href="icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="icon.svg" />
 
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Offline-first: fonts and libraries are bundled locally in vendor/ (no internet needed) -->
+  <link href="vendor/vazirmatn.css" rel="stylesheet">
+  <script src="vendor/tailwindcss.js"></script>
   <script>
     tailwind.config = { darkMode: 'class', theme: { extend: { fontFamily: { sans: ['Vazirmatn','sans-serif'] } } } };
     if (localStorage.getItem('avaketab_dark') === '1') document.documentElement.classList.add('dark');
@@ -26,11 +25,11 @@
     window._pdfJsReady = false;
     window._pdfJsError = false;
   </script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"
-    onload="window._pdfJsReady=true; if(window.pdfjsLib){pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';}"
+  <script src="vendor/pdf.min.js"
+    onload="window._pdfJsReady=true; if(window.pdfjsLib){pdfjsLib.GlobalWorkerOptions.workerSrc=new URL('vendor/pdf.worker.min.js', document.baseURI).href;}"
     onerror="window._pdfJsError=true; showPdfJsError();"></script>
   <!-- JSZip: EPUB / DOCX reading + chapter ZIP export -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" defer></script>
+  <script src="vendor/jszip.min.js" defer></script>
 
   <style>
     body { font-family: 'Vazirmatn', sans-serif; background: linear-gradient(135deg,#f8fafc 0%,#eef2ff 100%); min-height: 100vh; transition: background .25s, color .25s; }
@@ -2448,7 +2447,7 @@ async function startAudioExport() {
   try {
     if (!(await ensureNeuralReady())) throw new Error('موتور صوتی محلی آماده نشد.');
     if (format === 'mp3') {
-      try { await loadScriptOnce('https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js', 'lamejs'); }
+      try { await loadScriptOnce('vendor/lame.min.js', 'lamejs'); }
       catch (_) { format = 'wav'; setStatus('کتابخانه‌ی MP3 بارگذاری نشد — خروجی WAV ساخته می‌شود', true); }
     }
     // groups = output files
@@ -2955,7 +2954,8 @@ function srvUsePodcast() {
 
 window.addEventListener('DOMContentLoaded', async () => {
   const ok = await srvDetect();
-  if (ok && !localStorage.getItem('avaketab_engine')) setStatus('سرور محلی پیدا شد — تب «سرور محلی» فعال است ✓');
+  // Packaged/offline use: when the local server is running, make it the default engine (works without internet)
+  if (ok && !localStorage.getItem('avaketab_engine')) { applyEngineUI('server'); setStatus('سرور محلی پیدا شد — موتور «سرور محلی» (بدون نیاز به اینترنت) انتخاب شد ✓'); }
   if (!ok && engine === 'server') switchEngine('cloud');
 });
 </script>
