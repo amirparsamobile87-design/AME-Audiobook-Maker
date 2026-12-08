@@ -1,45 +1,54 @@
-# 🎧 آواکتاب استودیو (AvaKetab Studio)
+# AvaKetab Studio
 
-تبدیل کتاب فارسی (`PDF`، `EPUB`، `DOCX`، `TXT`) به کتاب صوتی — **یک رابط، دو حالت اجرا**:
+Convert Persian text and documents (`PDF`, `DOCX`, `EPUB`, `TXT`) into audio (MP3 / WAV / chaptered M4B + subtitles).
+Runs **fully on the local PC** — the text never leaves the machine, and after the voice models are installed
+**no internet connection is required** (all UI libraries and fonts are bundled in `vendor/`).
 
-| حالت | چطور اجرا می‌شود | چه چیزی می‌دهد |
-| :-- | :-- | :-- |
-| **بدون سرور** (GitHub Pages یا باز کردن `index.html`) | فقط مرورگر | Piper (۵ صدای فارسی) و MMS داخل مرورگر، راوی گوگل، صدای مرورگر، خروجی MP3/WAV/ZIP + زیرنویس، ساخت خودکار کل کتاب، نشانک، هایلایت، تایمر خواب |
-| **با سرور محلی** (`start_avaketab`) | Python + FastAPI روی کامپیوتر شما | همه‌ی موارد بالا **به‌علاوه‌ی** پارسی‌گو (لحن طبیعی‌تر + کلون صدا)، Piper بومی سریع، مسترینگ −۱۶٫۵ LUFS، خروجی **M4B فصل‌بندی‌شده**، ترکیب صدای محیطی با Auto-Ducking، پادکست گفت‌وگومحور (Ollama یا موتور آفلاین)، کش دائمی، اتصال گوشی با وای‌فای |
+Persian documentation: [README.fa.md](README.fa.md) · [User guide](docs/USER_GUIDE.fa.md) · [Admin / IT guide](docs/ADMIN_GUIDE.fa.md)
 
-رابط کاربری همان `index.html` است؛ هر بار که باز شود خودش سرور را پیدا می‌کند و اگر بود، تب **«سرور محلی»** سبز می‌شود.
+## For end users (Windows 10/11, 64-bit)
+| Package | How to use |
+| :-- | :-- |
+| `AvaKetab-Setup-<version>.exe` | One-click installer, **no admin rights needed** (installs to `%LOCALAPPDATA%\Programs\AvaKetab`) |
+| `AvaKetab-Portable-<version>.zip` | Unzip to a writable folder (e.g. `D:\AvaKetab`) and double-click `AvaKetab.bat` |
 
-## اجرای سریع
-```bash
-python -m venv env
-env\Scripts\activate          # ویندوز     (لینوکس/مک: source env/bin/activate)
-pip install -r requirements_unified.txt
+Both contain a private Python runtime — nothing else has to be installed. The browser opens at `http://127.0.0.1:8000`.
+`AvaKetab-LAN.bat` makes the app reachable from other PCs/phones on the local network.
+
+## Building the deliverables (Windows PowerShell 5.1)
+```powershell
+powershell -ExecutionPolicy Bypass -File packaging\build.ps1                 # online build
+powershell -ExecutionPolicy Bypass -File packaging\prepare_offline.ps1       # make an offline kit (python, wheels, models)
+powershell -ExecutionPolicy Bypass -File packaging\build.ps1 -Offline -IncludeModels
 ```
-- ویندوز: `start_avaketab.bat` (برای گوشی: `start_avaketab_lan.bat`)
-- لینوکس/مک: `./start_avaketab.sh` (برای گوشی: `./start_avaketab_lan.sh`)
+Output goes to `dist\`: portable folder, portable ZIP and (if [Inno Setup 6.3+](https://jrsoftware.org/isdl.php) is installed) the installer.
+Options: `-Offline`, `-IncludeModels`, `-SkipInstaller`, `-SkipZip`, `-PythonVersion`, `-OfflineDir`.
 
-سپس `http://127.0.0.1:8000` را باز کنید. در تب «سرور محلی ← مدیریت مدل‌ها» مدل پارسی‌گو و صداهای Piper را با یک کلیک دانلود کنید (مدل‌ها در `persian_tts/model/` و `models/piper/` ذخیره می‌شوند).
+## Running from source
+```bat
+install_dependencies.bat   :: creates .\env, installs requirements-lock.txt (offline if offline\wheels exists)
+AvaKetab.bat               :: or: AvaKetab.bat --lan | --check | --no-browser | --port 8080
+```
+Linux/macOS: `python3 -m venv env && env/bin/pip install -r requirements-lock.txt && ./start_avaketab.sh`
 
-> اگر صفحه را از GitHub Pages باز کرده‌اید و سرور روی کامپیوتر خودتان است، آدرس `http://127.0.0.1:8000` را در تب سرور بنویسید و «اتصال» بزنید.
-> برای M4B به ffmpeg نیاز است (بسته‌ی `imageio-ffmpeg` آن را فراهم می‌کند).
+Command-line options of `avaketab_server.py`: `--version`, `--check` (installation self-test), `--host`, `--port`, `--lan`,
+`--no-browser`, `--download-model {persian_tts,all-fa,all,<piper-voice>}`.
 
-## انتشار روی GitHub Pages (حالت بدون سرور)
-فقط `index.html`، `sw.js`، `manifest.json`، `icon.svg` و `.nojekyll` را در ریشه‌ی مخزن بگذارید و Pages را روی `main / root` فعال کنید. بقیه‌ی پوشه‌ها فقط برای سرور محلی‌اند و اگر خواستید می‌توانید آپلودشان نکنید.
+## Configuration, logs, version
+- `config.ini` (created from `config.default.ini` on first run): port, LAN access, auto-open browser, export folder,
+  log level, `allow_online_downloads` (set `false` on air-gapped networks).
+- Logs: `logs/avaketab.log` (rotating). Version: `VERSION` file, `/api/version`.
 
-## ساختار
+## Project layout
 ```text
-index.html              رابط یکپارچه (PWA، RTL، حالت شب) — پایه: آواکتاب ۶
-sw.js, manifest.json, icon.svg
-avaketab_server.py      سرور FastAPI (پارسی‌گو + Piper + مسترینگ + MP3/M4B + پادکست + دانلود مدل)
-requirements_unified.txt
-start_avaketab(.bat|.sh), start_avaketab_lan(.bat|.sh)
-persian_tts/            هسته‌ی ONNX و G2P پارسی‌گو + سه صدای مرجع
+avaketab_server.py        FastAPI server (Persian neural TTS + Piper + mastering + MP3/M4B + model downloader)
+index.html, sw.js, ...    front-end (PWA, RTL); vendor/ = bundled JS libraries and Vazirmatn font
+persian_tts/              ParsiGoo ONNX inference + G2P + reference voices
+AvaKetab.bat, AvaKetab-LAN.bat, install_dependencies.bat
+config.default.ini, VERSION, requirements.txt, requirements-lock.txt
+packaging/build.ps1, packaging/prepare_offline.ps1, packaging/installer/AvaKetab.iss
+docs/                     Persian user and admin guides (.md + .html)
 ```
 
-## نکته‌ها
-- موتور سرور از ماژول نرمال‌ساز اعداد/تاریخ خودِ رابط استفاده می‌کند (برای جلوگیری از نرمال‌سازی دوباره، سرور با `normalize_numbers=false` صدا زده می‌شود)؛ قوانین تلفظ دلخواه شما هم روی خروجی سرور اعمال می‌شوند.
-- «تبدیل فصل به پادکست»: فصل فعلی را به گفت‌وگوی دو نفره تبدیل می‌کند؛ جمله‌های مهمان داخل «...» است و با «صدای دیالوگ» خوانده می‌شود.
-- سرور فقط روی `127.0.0.1` گوش می‌دهد مگر اینکه نسخه‌ی `_lan` را اجرا کنید؛ در آن حالت هر دستگاه داخل شبکه‌ی خانگی به آن دسترسی دارد.
-
-## قدردانی
-[persian_tts (پارسی‌گو)](https://github.com/nimaone/persian_tts) و [Piper TTS](https://github.com/rhasspy/piper) — هر دو متن‌باز. مجوز: MIT (فایل `LICENSE`).
+## License
+MIT (see `LICENSE`). Third-party components: `THIRD_PARTY_NOTICES.md`.

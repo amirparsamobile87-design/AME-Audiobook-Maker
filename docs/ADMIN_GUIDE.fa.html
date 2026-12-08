@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl"><head><meta charset="utf-8"><title>راهنمای نصب برای مدیر سیستم / واحد فناوری اطلاعات</title>
+<style>
+@font-face{font-family:Vazirmatn;src:url('../vendor/fonts/Vazirmatn-Regular.woff2') format('woff2');font-weight:400}
+@font-face{font-family:Vazirmatn;src:url('../vendor/fonts/Vazirmatn-Bold.woff2') format('woff2');font-weight:700}
+body{font-family:Vazirmatn,Tahoma,sans-serif;max-width:900px;margin:2rem auto;padding:0 1rem;line-height:1.9;color:#1e293b}
+h1,h2{color:#4338ca} table{border-collapse:collapse;width:100%} td,th{border:1px solid #cbd5e1;padding:.4rem .6rem}
+th{background:#eef2ff} code,pre{direction:ltr;unicode-bidi:embed;background:#f1f5f9;border-radius:4px;padding:.1rem .3rem}
+pre{padding:.8rem;overflow:auto;text-align:left} blockquote{border-right:4px solid #6366f1;margin:0;padding:.2rem 1rem;background:#f8fafc}
+</style></head><body>
+<h1>راهنمای نصب برای مدیر سیستم / واحد فناوری اطلاعات</h1>
+<h2>خلاصه</h2>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">مورد</th>
+<th style="text-align: left;">توضیح</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">سیستم‌عامل</td>
+<td style="text-align: left;">Windows 10 / 11 نسخه‌ی ۶۴ بیتی</td>
+</tr>
+<tr>
+<td style="text-align: left;">دسترسی مدیر (Admin)</td>
+<td style="text-align: left;"><strong>لازم نیست</strong> (نصب برای کاربر جاری در <code>%LOCALAPPDATA%\Programs\AvaKetab</code>)</td>
+</tr>
+<tr>
+<td style="text-align: left;">پیش‌نیاز</td>
+<td style="text-align: left;">ندارد؛ Python اختصاصی داخل پوشه‌ی <code>runtime</code> همراه برنامه است</td>
+</tr>
+<tr>
+<td style="text-align: left;">اینترنت</td>
+<td style="text-align: left;">برای اجرا <strong>لازم نیست</strong>؛ فقط برای دانلود مدل‌ها از داخل برنامه (یا از بسته‌ی آفلاین استفاده کنید)</td>
+</tr>
+<tr>
+<td style="text-align: left;">فضای دیسک</td>
+<td style="text-align: left;">حدود ۵۰۰ مگابایت بدون مدل؛ با مدل‌های فارسی حدود ۱ تا ۱٫۵ گیگابایت</td>
+</tr>
+<tr>
+<td style="text-align: left;">شبکه</td>
+<td style="text-align: left;">فقط <code>127.0.0.1:8000</code> (محلی). حالت LAN اختیاری است</td>
+</tr>
+</tbody>
+</table>
+<h2>روش ۱: نصب‌کننده (پیشنهادی)</h2>
+<ol>
+<li>فایل <code>AvaKetab-Setup-&lt;نسخه&gt;.exe</code> را اجرا کنید → Next → Install.</li>
+<li>میان‌برها در منوی Start (و در صورت انتخاب، دسکتاپ) ساخته می‌شوند.</li>
+<li>نصب بی‌صدا برای استقرار گروهی: <code>AvaKetab-Setup-1.0.0.exe /VERYSILENT /SUPPRESSMSGBOXES /TASKS="desktopicon"</code></li>
+<li>حذف: از Settings → Apps یا میان‌بر Uninstall (پوشه‌ی <code>exports</code> حفظ می‌شود).</li>
+</ol>
+<blockquote>
+<p>نصب‌کننده عمداً در پوشه‌ی کاربر نصب می‌کند چون برنامه مدل‌ها، کش و خروجی را کنار خودش ذخیره می‌کند. اگر برنامه در مسیر فقط‌خواندنی (مثل <code>Program Files</code>) کپی شود، با پیام واضح متوقف می‌شود.</p>
+</blockquote>
+<h2>روش ۲: نسخه‌ی پرتابل (بدون نصب)</h2>
+<p>فایل <code>AvaKetab-Portable-&lt;نسخه&gt;.zip</code> را در مسیری قابل نوشتن (مثلاً <code>D:\AvaKetab</code>) از حالت فشرده خارج کنید و <code>AvaKetab.bat</code> را اجرا کنید. برای چند کاربر روی یک سیستم، هر کاربر نسخه‌ی خودش را داشته باشد.</p>
+<h2>نصب مدل‌های صوتی در شبکه‌ی بدون اینترنت</h2>
+<p>مدل‌ها حجیم‌اند و ممکن است داخل بسته نباشند. سه راه:
+1. <strong>بسته‌ای که مدل‌ها را دارد:</strong> اگر بسته با گزینه‌ی <code>-IncludeModels</code> ساخته شده باشد، کاری لازم نیست.
+2. <strong>کپی دستی:</strong> روی رایانه‌ای با اینترنت، برنامه را اجرا کنید و از «سرور محلی ← مدیریت مدل‌ها» مدل‌ها را دانلود کنید (یا <code>AvaKetab.bat --download-model all-fa</code>). سپس این دو پوشه را به همان مسیر در سیستم مقصد کپی کنید:
+   - <code>persian_tts\model\</code> (مدل پارسی‌گو)
+   - <code>models\piper\</code> (صداهای Piper؛ هر صدا یک فایل <code>.onnx</code> و یک <code>.onnx.json</code>)
+3. <strong>بسته‌ی آفلاین کامل:</strong> بخش «ساخت بسته» را ببینید.</p>
+<p>برای جلوگیری از هرگونه تلاش اتصال به اینترنت، در <code>config.ini</code>:</p>
+<pre><code class="language-ini">[network]
+allow_online_downloads = false
+</code></pre>
+<h2>تنظیمات (<code>config.ini</code>)</h2>
+<p>در اولین اجرا از روی <code>config.default.ini</code> ساخته می‌شود (میان‌بر Settings در منوی Start).</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">کلید</th>
+<th style="text-align: left;">پیش‌فرض</th>
+<th style="text-align: left;">توضیح</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>server.port</code></td>
+<td style="text-align: left;"><code>8000</code></td>
+<td style="text-align: left;">پورت؛ اگر اشغال باشد و <code>auto_port = true</code>، پورت آزاد بعدی انتخاب می‌شود</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>server.lan_access</code></td>
+<td style="text-align: left;"><code>false</code></td>
+<td style="text-align: left;"><code>true</code> = دسترسی از شبکه‌ی داخلی (مثل <code>AvaKetab-LAN.bat</code>)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>server.open_browser</code></td>
+<td style="text-align: left;"><code>true</code></td>
+<td style="text-align: left;">باز شدن خودکار مرورگر</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>paths.exports_dir</code></td>
+<td style="text-align: left;"><code>exports</code></td>
+<td style="text-align: left;">محل ذخیره‌ی خروجی‌ها؛ مثال: <code>%USERPROFILE%\Documents\AvaKetab</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>logging.level</code></td>
+<td style="text-align: left;"><code>INFO</code></td>
+<td style="text-align: left;">برای عیب‌یابی <code>DEBUG</code> بگذارید</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>network.allow_online_downloads</code></td>
+<td style="text-align: left;"><code>true</code></td>
+<td style="text-align: left;">در شبکه‌ی بسته <code>false</code></td>
+</tr>
+</tbody>
+</table>
+<h2>عیب‌یابی</h2>
+<ul>
+<li><strong>بررسی نصب:</strong> در پوشه‌ی برنامه <code>AvaKetab.bat --check</code> را اجرا کنید (وضعیت Python، کتابخانه‌ها، مدل‌ها و ffmpeg).</li>
+<li><strong>گزارش‌ها:</strong> <code>logs\avaketab.log</code> (چرخشی، حداکثر ۵ مگابایت × ۳ فایل).</li>
+<li><strong>حالت LAN و فایروال:</strong> در اولین اجرا ویندوز اجازه می‌خواهد. یا دستی: <code>netsh advfirewall firewall add rule name="AvaKetab" dir=in action=allow protocol=TCP localport=8000 profile=private</code></li>
+<li><strong>خطای «DLL load failed» برای onnxruntime:</strong> اسکریپت ساخت، DLLهای Visual C++ را کنار Python اختصاصی قرار می‌دهد؛ اگر روی رایانه‌ی سازنده نبودند، «Microsoft Visual C++ 2015-2022 Redistributable (x64)» را روی سیستم مقصد نصب کنید.</li>
+<li><strong>آنتی‌ویروس:</strong> اجرای <code>runtime\python.exe</code> از پوشه‌ی کاربر ممکن است توسط برخی آنتی‌ویروس‌ها بررسی شود؛ در صورت نیاز پوشه‌ی برنامه را استثنا کنید.</li>
+<li><strong>نسخه:</strong> فایل <code>VERSION</code> یا آدرس <code>http://127.0.0.1:8000/api/version</code>.</li>
+</ul>
+<h2>ساخت بسته از روی سورس (برای توسعه‌دهنده)</h2>
+<p>پیش‌نیاز روی رایانه‌ی سازنده: Windows PowerShell 5.1 (پیش‌فرض ویندوز)، و برای ساخت نصب‌کننده <a href="https://jrsoftware.org/isdl.php">Inno Setup 6.3+</a>. نصب Python روی رایانه‌ی سازنده لازم نیست.</p>
+<pre><code class="language-powershell"># با اینترنت: پوشه‌ی پرتابل + ZIP + نصب‌کننده در پوشه‌ی dist
+powershell -ExecutionPolicy Bypass -File packaging\build.ps1
+
+# آماده‌سازی بسته‌ی آفلاین روی رایانه‌ی دارای اینترنت (Python + همه‌ی کتابخانه‌ها + مدل‌های فارسی)
+powershell -ExecutionPolicy Bypass -File packaging\prepare_offline.ps1
+
+# ساخت روی رایانه‌ی بدون اینترنت، همراه با مدل‌ها
+powershell -ExecutionPolicy Bypass -File packaging\build.ps1 -Offline -IncludeModels
+</code></pre>
+<p>گزینه‌های <code>build.ps1</code>: <code>-Offline</code>، <code>-IncludeModels</code>، <code>-SkipInstaller</code>، <code>-SkipZip</code>، <code>-PythonVersion 3.11.9</code>، <code>-OfflineDir &lt;مسیر&gt;</code>.</p>
+<p>خروجی‌ها:
+- <code>dist\AvaKetab\</code> — پوشه‌ی پرتابل
+- <code>dist\AvaKetab-Portable-&lt;نسخه&gt;.zip</code>
+- <code>dist\AvaKetab-Setup-&lt;نسخه&gt;.exe</code> — فقط اگر Inno Setup نصب باشد</p>
+<h3>نسخه‌ی سورس (بدون بسته‌سازی)</h3>
+<p>Python 3.11 (64 بیتی) نصب کنید، سپس <code>install_dependencies.bat</code> (اگر پوشه‌ی <code>offline\wheels</code> موجود باشد بدون اینترنت نصب می‌کند) و بعد <code>AvaKetab.bat</code>.</p>
+<h3>تغییر نسخه</h3>
+<p>عدد نسخه فقط در فایل <code>VERSION</code> است؛ اسکریپت ساخت و نصب‌کننده آن را می‌خوانند. تغییرات را در <code>CHANGELOG.md</code> ثبت کنید.</p>
+</body></html>

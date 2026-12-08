@@ -1,0 +1,27 @@
+# AvaKetab Studio - runtime dependencies (top-level, pinned).
+# Tested combination for Python 3.11 (64-bit). Windows wheels exist for every package,
+# so an offline "wheelhouse" can be prepared with packaging\prepare_offline.ps1.
+# Full transitive lock: requirements-lock.txt (used by the build script).
+
+# Web server
+fastapi==0.165.2
+uvicorn==0.56.0
+pydantic==2.14.4
+python-multipart==0.0.34
+
+# Persian neural TTS (ONNX)
+onnxruntime==1.32.0
+numpy==2.4.6
+scipy==1.17.1
+sentencepiece==0.2.3
+soundfile==0.14.0
+
+# Piper VITS engine (Persian + English)
+piper-tts==1.9.0
+
+# MP3 / M4B encoding without a separately installed ffmpeg
+lameenc==1.9.0
+imageio-ffmpeg==0.8.2
+
+# Mastering & speed control
+pedalboard==0.9.26
